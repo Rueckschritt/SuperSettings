@@ -1,0 +1,38 @@
+# Gradle
+.gradle/
+/build/
+out/
+classes/
+
+# Entwicklungs-/Testläufe (enthalten Welten, Logs und die akzeptierte eula.txt)
+/run/
+eula.txt
+
+# IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+bin/
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Java
+hs_err_*.log
+replay_*.log
+*.hprof
+
+# Lokale Umgebung / Geheimnisse
+.env
+*.local.*

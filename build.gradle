@@ -1,0 +1,96 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+// Werte der gewählten Minecraft-Version (-Pmc=...) laden
+def mcProps = new Properties()
+file("versions/${mc}.properties").withInputStream { mcProps.load(it) }
+ext.minecraft_version = mcProps.minecraft_version
+ext.fabric_api_version = mcProps.fabric_api_version
+ext.modmenu_version = mcProps.modmenu_version
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+loom {
+	// Client- und Server-Code sauber trennen: alles unter src/client darf
+	// Client-Klassen benutzen, src/main nur Code, der auch auf dem Server läuft.
+	splitEnvironmentSourceSets()
+
+	mods {
+		"supersettings" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+// Kleiner versionsabhängiger Teil des Codes
+sourceSets.main.java.srcDir "src/compat/main-${mcProps.compat_main}/java"
+sourceSets.main.java.srcDir "src/compat/args-${mcProps.compat_args}/java"
+sourceSets.client.java.srcDir "src/compat/client-${mcProps.compat_client}/java"
+
+repositories {
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'TerraformersMC'
+				url = 'https://maven.terraformersmc.com/releases'
+			}
+		}
+		filter { includeGroup 'com.terraformersmc' }
+	}
+}
+
+fabricApi {
+	// Automatische Tests:
+	//   ./gradlew runGameTest        -> Server-Tests mit simulierten Spielern (ohne Fenster)
+	//   ./gradlew runClientGameTest  -> echter Client, mit Screenshots
+	configureTests {
+		createSourceSet = true
+		modId = "supersettings-gametest"
+		enableGameTests = true
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Mod Menu ist freiwillig: nur zum Übersetzen nötig, nicht zum Spielen.
+	// Mit -Pmodmenu wird es beim Entwickeln mitgeladen.
+	clientCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
+	if (project.hasProperty('modmenu')) clientRuntimeOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
+}
+
+processResources {
+	def props = [version: project.mod_version, minecraft_version: project.minecraft_version, loader_version: project.loader_version, github_repo: project.github_repo]
+	inputs.properties props
+	filesMatching("fabric.mod.json") {
+		expand props
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	archiveVersion = "${project.mod_version}+mc${project.minecraft_version}"
+	from("LICENSE") {
+		rename { "${it}_SuperSettings" }
+	}
+}

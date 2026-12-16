@@ -1,0 +1,16 @@
+{
+	"schemaVersion": 1,
+	"id": "supersettings-gametest",
+	"version": "1.0.0",
+	"name": "SuperSettings Tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": ["de.supersettings.gametest.SpawnTest", "de.supersettings.gametest.MonsterTest",
+			"de.supersettings.gametest.PlayerTest", "de.supersettings.gametest.WorldTest", "de.supersettings.gametest.PresetTest"],
+		"fabric-client-gametest": ["de.supersettings.gametest.MenuClientTest"]
+	},
+	"depends": {
+		"supersettings": "*",
+		"fabric-gametest-api-v1": "*"
+	}
+}

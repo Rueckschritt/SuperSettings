@@ -1,0 +1,41 @@
+package de.supersettings;
+
+import java.util.Map;
+import java.util.TreeMap;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+
+/**
+ * Wird in der Welt gespeichert. Unbekannte Einstellungen bleiben erhalten, falls eine
+ * andere Mod nur vorübergehend fehlt.
+ */
+public final class SettingsState extends SavedData {
+	public static final Codec<SettingsState> CODEC = RecordCodecBuilder.create(i -> i.group(
+			Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("values", Map.of()).forGetter(s -> s.values),
+			Codec.BOOL.optionalFieldOf("clock_controlled", false).forGetter(s -> s.clockControlled),
+			Codec.BOOL.optionalFieldOf("weather_controlled", false).forGetter(s -> s.weatherControlled)
+	).apply(i, SettingsState::new));
+
+	public static final SavedDataType<SettingsState> TYPE = new SavedDataType<>(
+			SuperSettings.id("settings"), SettingsState::new, CODEC, null);
+
+	/** Eigene Werte, nur Abweichungen vom Standard. */
+	public final Map<String, Integer> values = new TreeMap<>();
+	/** Läuft die Weltuhr gerade mit einem Tempo, das wir gesetzt haben? Dann müssen wir es auch zurücksetzen. */
+	public boolean clockControlled;
+	/** Halten wir gerade das Wetter fest? */
+	public boolean weatherControlled;
+
+	public SettingsState() {
+	}
+
+	private SettingsState(Map<String, Integer> values, boolean clockControlled, boolean weatherControlled) {
+		this.values.putAll(values);
+		this.clockControlled = clockControlled;
+		this.weatherControlled = weatherControlled;
+	}
+}

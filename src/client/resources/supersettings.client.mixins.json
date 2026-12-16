@@ -1,0 +1,10 @@
+{
+	"required": true,
+	"package": "de.supersettings.client.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"CreateWorldMoreTabMixin",
+		"CreateWorldScreenMixin"
+	],
+	"injectors": { "defaultRequire": 1 }
+}

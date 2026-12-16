@@ -1,0 +1,21 @@
+{
+	"required": true,
+	"package": "de.supersettings.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"CreeperMixin",
+		"CustomSpawnersMixin",
+		"EndermanTakeBlockMixin",
+		"ExperienceOrbMixin",
+		"FoodDataMixin",
+		"LivingEntityMixin",
+		"MobCountsMixin",
+		"MonsterMixin",
+		"NaturalSpawnerMixin",
+		"PlayerMixin",
+		"ServerPlayerMixin",
+		"SpawnStateMixin",
+		"SwellGoalMixin"
+	],
+	"injectors": { "defaultRequire": 1 }
+}
