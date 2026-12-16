@@ -101,7 +101,7 @@ public final class PresetFiles {
 		JsonObject settings = new JsonObject();
 		for (Map.Entry<String, Integer> e : new TreeMap<>(changed).entrySet()) {
 			Setting s = Settings.get(e.getKey());
-			if (s == null) continue;
+			if (s == null || s.experimental()) continue;
 			switch (s.type) {
 				case BOOL -> settings.addProperty(s.id, e.getValue() != 0);
 				case INT -> settings.addProperty(s.id, s.clamp(e.getValue()));
@@ -127,7 +127,7 @@ public final class PresetFiles {
 		Map<String, Integer> out = new TreeMap<>();
 		for (Map.Entry<String, JsonElement> e : root.getAsJsonObject().getAsJsonObject("settings").entrySet()) {
 			Setting s = Settings.get(e.getKey());
-			if (s == null || !e.getValue().isJsonPrimitive()) continue;
+			if (s == null || s.experimental() || !e.getValue().isJsonPrimitive()) continue;
 			Integer v = s.parse(e.getValue().getAsString());
 			if (v != null && v != s.def) out.put(s.id, v);
 		}

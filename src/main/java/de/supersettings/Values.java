@@ -48,8 +48,8 @@ public final class Values {
 		return out;
 	}
 
-	/** Preset anwenden: alles, was nicht im Preset steht, geht auf Standard. */
+	/** Preset anwenden: alles, was nicht im Preset steht, geht auf Standard. Experimentelles bleibt, wie es ist. */
 	public void apply(Map<String, Integer> preset) {
-		for (Setting s : Settings.all()) set(s, preset.getOrDefault(s.id, s.def));
+		for (Setting s : Settings.all()) if (!s.experimental()) set(s, preset.getOrDefault(s.id, s.def));
 	}
 }

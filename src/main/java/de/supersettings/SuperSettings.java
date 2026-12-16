@@ -3,6 +3,7 @@ package de.supersettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.supersettings.logic.BigChests;
 import de.supersettings.net.ServerNet;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -32,6 +33,7 @@ public class SuperSettings implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		BigChests.init();
 		ServerNet.init();
 		SettingsManager.init();
 		SuperCommand.init();

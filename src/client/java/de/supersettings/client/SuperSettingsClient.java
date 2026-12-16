@@ -7,7 +7,10 @@ import org.jspecify.annotations.Nullable;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import de.supersettings.SuperSettings;
+import de.supersettings.client.compat.CompatContainerScreen;
+import de.supersettings.client.screen.BigChestScreen;
 import de.supersettings.client.screen.SettingsScreen;
+import de.supersettings.logic.BigChests;
 import de.supersettings.net.Payloads;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -24,6 +27,8 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.MenuType;
 
 /** Client-Einstieg: Taste J, Knopf im Pausenmenü, Versionsvergleich mit dem Server. */
 public class SuperSettingsClient implements ClientModInitializer {
@@ -33,6 +38,8 @@ public class SuperSettingsClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		openMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.supersettings.open_menu", InputConstants.KEY_J, CATEGORY));
+
+		for (MenuType<ChestMenu> type : BigChests.menuTypes()) CompatContainerScreen.register(type, BigChestScreen::new);
 
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.Hello.TYPE, (hello, ctx) -> {
 			ClientState.server = hello;

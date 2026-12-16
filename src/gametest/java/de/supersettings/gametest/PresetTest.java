@@ -82,6 +82,13 @@ public class PresetTest {
 		set("mob.bat", 0);
 		SettingsManager.applyPreset("normal");
 		check(Preset.match(SettingsManager.values().changed()) == Preset.NORMAL, "Normal lässt übrig: " + SettingsManager.values().changed());
+		// Experimentelles gehört zur Welt: kein Preset ändert oder speichert es
+		set("chest_rows", 5);
+		SettingsManager.applyPreset("hard");
+		check(get("chest_rows") == 5 && Preset.match(SettingsManager.values().changed()) == Preset.HARD, "Preset hat die Kistengröße geändert");
+		check(!PresetFiles.toJson("x", SettingsManager.values().changed()).contains("chest_rows"), "Kistengröße steht im Preset");
+		TestUtil.resetAll();
+		check(get("chest_rows") == 3, "Alles zurücksetzen lässt Experimentelles stehen");
 		check(!SettingsManager.applyPreset("gibt-es-nicht"), "Unbekanntes Preset wurde angewendet");
 	}
 
@@ -135,6 +142,13 @@ public class PresetTest {
 		check(get("weather") == 2, "Befehl set mit Auswahl");
 		server.getCommands().performPrefixedCommand(console, "supersettings set mob.creeper 0");
 		check(get("mob.creeper") == 0, "Befehl set für einen Mob");
+		// Experimentelles nur mit Bestätigung; danach frei verstellbar und jederzeit wieder ausschaltbar
+		server.getCommands().performPrefixedCommand(console, "supersettings set chest_rows 6");
+		check(get("chest_rows") == 3, "Experimentelles ohne Bestätigung eingeschaltet");
+		server.getCommands().performPrefixedCommand(console, "supersettings set chest_rows 6 confirm");
+		check(get("chest_rows") == 6, "Bestätigung wirkt nicht");
+		server.getCommands().performPrefixedCommand(console, "supersettings set chest_rows 3");
+		check(get("chest_rows") == 3, "Zurück auf Standard braucht eine Bestätigung");
 		server.getCommands().performPrefixedCommand(console, "supersettings preset super_easy");
 		check(Preset.match(SettingsManager.values().changed()) == Preset.SUPER_EASY, "Befehl preset");
 

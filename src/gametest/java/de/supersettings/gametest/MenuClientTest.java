@@ -14,6 +14,7 @@ import de.supersettings.client.ClientState;
 import de.supersettings.client.SuperSettingsClient;
 import de.supersettings.client.WorldTemplateHolder;
 import de.supersettings.client.compat.CompatScreen;
+import de.supersettings.client.screen.BigChestScreen;
 import de.supersettings.client.screen.PresetScreen;
 import de.supersettings.client.screen.SettingsScreen;
 import de.supersettings.net.Payloads;
@@ -36,10 +37,26 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 
 /**
  * Bedient das Menü im echten Client mit Tastatur und Maus und macht Screenshots.
@@ -63,13 +80,19 @@ public class MenuClientTest implements FabricClientGameTest {
 			ctx.waitTicks(40);
 			menu(ctx, server);
 			presets(ctx, server);
+			experimental(ctx, server);
+			chests(ctx, server, resizable);
 			viewOnly(ctx, server);
 			pauseMenu(ctx);
 			if (resizable) {
 				// 640x480 bei Maßstab 2 = 320x240, die kleinste Fläche, die Minecraft kennt
 				ctx.getInput().resizeWindow(640, 480);
 				openMenu(ctx);
-				shot(ctx, "menu-10-small");
+				shot(ctx, "menu-10-small"); // noch im Reiter Inventar
+				checkLayout(ctx);
+				click(ctx, t -> t.startsWith("Monsters"));
+				ctx.waitTicks(2);
+				shot(ctx, "menu-10b-small-monsters");
 				checkLayout(ctx);
 				ctx.getInput().resizeWindow(1280, 720);
 				close(ctx);
@@ -157,6 +180,17 @@ public class MenuClientTest implements FabricClientGameTest {
 		shot(ctx, "menu-07-scrolled");
 		checkLayout(ctx);
 
+		// Scrollbalken des Menüs ganz nach oben ziehen: die erste Zeile ist wieder da
+		List<String> below = ctx.computeOnClient(mc -> texts(mc.gui.screen()));
+		double[] bar = ctx.computeOnClient(mc -> {
+			double g = mc.getWindow().getGuiScale();
+			Screen s = mc.gui.screen();
+			int right = (s.width + Math.min(s.width - 16, 440)) / 2;
+			return new double[]{(right - 3) * g, (s.height - 45) * g, 100 * g};
+		});
+		drag(ctx, bar[0], bar[1], bar[2]);
+		check(!ctx.computeOnClient(mc -> texts(mc.gui.screen())).equals(below), "Scrollbalken des Menüs wirkt nicht");
+
 		// J schließt das Menü wieder
 		ctx.getInput().pressKey(SuperSettingsClient.openMenuKey);
 		ctx.waitFor(mc -> mc.gui.screen() == null, 40);
@@ -198,6 +232,183 @@ public class MenuClientTest implements FabricClientGameTest {
 		close(ctx);
 		server.runCommand("supersettings reset");
 		ctx.waitFor(mc -> ClientState.data.changed().isEmpty(), 40);
+	}
+
+	/** Reiter Inventar: Warnung und Rückfrage vor allem Experimentellen. */
+	private static void experimental(ClientGameTestContext ctx, TestServerContext server) {
+		openMenu(ctx);
+		click(ctx, t -> t.startsWith("Loot"));
+		ctx.waitTicks(3);
+		shot(ctx, "exp-01-loot");
+		click(ctx, t -> t.startsWith("Combat"));
+		ctx.waitTicks(3);
+		shot(ctx, "exp-02-combat");
+		click(ctx, t -> t.startsWith("Inventory"));
+		ctx.waitTicks(3);
+		shot(ctx, "exp-03-inventory");
+		checkLayout(ctx);
+
+		ctx.getInput().setCursorPos(center(ctx)[0], center(ctx)[1]);
+		for (int i = 0; i < 10; i++) ctx.getInput().scroll(-1);
+		ctx.waitTicks(3);
+
+		// "Nein" lässt alles, wie es war
+		dragSlider(ctx, t -> t.equals("3 rows"), 1.0);
+		ctx.waitFor(mc -> mc.gui.screen() instanceof ConfirmScreen, 40);
+		shot(ctx, "exp-04-confirm");
+		ctx.waitTicks(25);
+		click(ctx, t -> t.equals("No"));
+		ctx.waitFor(mc -> mc.gui.screen() instanceof SettingsScreen, 40);
+		ctx.waitTicks(5);
+		check(server.computeOnServer(s -> value("chest_rows")) == 3 && !has(ctx, "6 rows"), "Nein hat trotzdem geändert");
+		dragSlider(ctx, t -> t.equals("3 rows"), 1.0);
+		yes(ctx);
+		server.waitFor(s -> value("chest_rows") == 6, 40);
+
+		// Großer Regler erst nach dem Schalter
+		ctx.getInput().setCursorPos(center(ctx)[0], center(ctx)[1]);
+		check(ctx.computeOnClient(mc -> widgets(mc.gui.screen()).stream().noneMatch(w -> w.active && w.getMessage().getString().equals("200"))), "Großer Regler ist ohne Schalter bedienbar");
+		click(ctx, t -> t.equals("OFF"));
+		yes(ctx);
+		server.waitFor(s -> value("big_stacks") == 1, 40);
+		ctx.waitTicks(5);
+		dragSlider(ctx, t -> t.equals("200"), 1.0);
+		server.waitFor(s -> value("big_stack_size") == 999, 40);
+		ctx.waitTicks(5);
+		shot(ctx, "exp-05-on");
+		// Ein Modus lässt Experimentelles stehen, "Alles zurücksetzen" nicht
+		click(ctx, t -> t.equals("Hard"));
+		server.waitFor(s -> SettingsManager.values().changed().size() > 5, 40);
+		check(server.computeOnServer(s -> value("chest_rows")) == 6, "Hard hat die Kistengröße geändert");
+		ctx.waitTicks(3);
+		click(ctx, t -> t.equals("Reset all"));
+		yes(ctx);
+		server.waitFor(s -> SettingsManager.values().changed().isEmpty(), 40);
+		ctx.waitTicks(3);
+		close(ctx);
+	}
+
+	private static void yes(ClientGameTestContext ctx) {
+		ctx.waitFor(mc -> mc.gui.screen() instanceof ConfirmScreen, 40);
+		ctx.waitTicks(25);
+		click(ctx, t -> t.equals("Yes"));
+		ctx.waitFor(mc -> mc.gui.screen() instanceof SettingsScreen, 40);
+		ctx.waitTicks(3);
+	}
+
+	/** Doppelkiste mit 12 Reihen: scrollen, Items ganz unten mit der Maus bewegen. Dazu Shulker-Kiste und große Zahlen. */
+	private static void chests(ClientGameTestContext ctx, TestServerContext server, boolean resizable) {
+		server.runCommand("supersettings set chest_rows 6 confirm");
+		server.runCommand("supersettings set shulker_rows 5 confirm");
+		server.runCommand("supersettings set big_stacks true confirm");
+		server.runCommand("supersettings set big_stack_size 999");
+		server.runCommand("clear @a");
+		server.runOnServer(s -> {
+			ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
+			p.getInventory().setItem(0, new ItemStack(Items.DIRT, 999));
+			p.getInventory().setItem(1, new ItemStack(Items.TORCH, 128));
+			p.getInventory().setItem(2, new ItemStack(Items.IRON_INGOT, 64));
+			p.getInventory().setItem(3, new ItemStack(Items.BREAD, 5));
+			BlockState half = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH);
+			BlockPos a = p.blockPosition().offset(2, 0, 0), b = a.relative(ChestBlock.getConnectedDirection(half.setValue(ChestBlock.TYPE, ChestType.LEFT)));
+			int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+			s.overworld().setBlock(a, half.setValue(ChestBlock.TYPE, ChestType.LEFT), flags);
+			s.overworld().setBlock(b, half.setValue(ChestBlock.TYPE, ChestType.RIGHT), flags);
+			p.openMenu(s.overworld().getBlockState(a).getMenuProvider(s.overworld(), a));
+			Container c = ((ChestMenu) p.containerMenu).getContainer();
+			for (int i = 0; i < 100; i++) c.setItem(i, new ItemStack(i % 3 == 0 ? Items.COBBLESTONE : i % 3 == 1 ? Items.OAK_LOG : Items.ARROW, i * 10 + 1));
+			c.setItem(107, new ItemStack(Items.DIAMOND, 777));
+		});
+		ctx.waitFor(mc -> mc.gui.screen() instanceof BigChestScreen, 40);
+		ctx.waitTicks(5);
+		shot(ctx, "chest-01-double-top");
+		ctx.getInput().setCursorPos(center(ctx)[0], center(ctx)[1] * 0.6);
+		for (int i = 0; i < 12; i++) ctx.getInput().scroll(-1);
+		ctx.waitTicks(3);
+		shot(ctx, "chest-02-double-bottom");
+		// Den letzten Platz nehmen und in das Inventar legen (Leiste, Platz 5)
+		clickAt(ctx, slotAt(ctx, 107));
+		ctx.waitTicks(3);
+		check(server.computeOnServer(s -> carried(s)).equals("777 diamond"), "Letzter Platz nicht erreichbar: " + server.computeOnServer(s -> carried(s)));
+		shot(ctx, "chest-03-carried");
+		clickAt(ctx, slotAt(ctx, 108 + 27 + 4));
+		ctx.waitTicks(3);
+		check(server.computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getInventory().getItem(4).getCount()) == 777, "Diamanten nicht im Inventar");
+
+		if (ctx.computeOnClient(mc -> !shown(mc.gui.screen(), 0))) {
+			// Scrollbalken nach oben ziehen
+			double[] bar = ctx.computeOnClient(mc -> {
+				double g = mc.getWindow().getGuiScale();
+				int left = (mc.gui.screen().width - 194) / 2, rows = Math.clamp((mc.gui.screen().height - 118) / 18, 3, 12), top = (mc.gui.screen().height - 114 - rows * 18) / 2;
+				return new double[]{(left + 178) * g, (top + 18 + rows * 18 - 10) * g, (top + 20) * g};
+			});
+			drag(ctx, bar[0], bar[1], bar[2]);
+			check(ctx.computeOnClient(mc -> shown(mc.gui.screen(), 0) && !shown(mc.gui.screen(), 107)), "Scrollbalken wirkt nicht");
+			System.out.println("[Test] Scrollbalken geprüft");
+		}
+		if (resizable) {
+			ctx.getInput().resizeWindow(640, 480);
+			ctx.waitTicks(5);
+			shot(ctx, "chest-04-small");
+			// Viel Platz: alle zwölf Reihen ohne Scrollen
+			ctx.getInput().resizeWindow(1280, 1000);
+			ctx.runOnClient(mc -> mc.options.guiScale().set(2));
+			ctx.waitTicks(10);
+			shot(ctx, "chest-05-large");
+			check(ctx.computeOnClient(mc -> shown(mc.gui.screen(), 0) && shown(mc.gui.screen(), 107)), "Großes Fenster zeigt nicht alle Reihen");
+			ctx.runOnClient(mc -> mc.options.guiScale().set(0));
+			ctx.getInput().resizeWindow(1280, 720);
+			ctx.waitTicks(5);
+		}
+		// Eine Änderung der Größe schließt die offene Kiste
+		server.runCommand("supersettings set chest_rows 3");
+		ctx.waitFor(mc -> mc.gui.screen() == null, 40);
+
+		server.runOnServer(s -> {
+			ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
+			BlockPos a = p.blockPosition().offset(0, 0, 2);
+			s.overworld().setBlockAndUpdate(a, Blocks.SHULKER_BOX.defaultBlockState());
+			ShulkerBoxBlockEntity box = (ShulkerBoxBlockEntity) s.overworld().getBlockEntity(a);
+			for (int i = 0; i < 45; i++) box.setItem(i, new ItemStack(Items.GOLD_INGOT, 100 + i));
+			p.openMenu(box);
+		});
+		ctx.waitFor(mc -> mc.gui.screen() instanceof BigChestScreen, 40);
+		ctx.waitTicks(5);
+		shot(ctx, "chest-06-shulker");
+		ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		ctx.waitFor(mc -> mc.gui.screen() == null, 40);
+
+		// Angriffspause aus: auf dem Client ist der Schlag immer voll geladen
+		server.runCommand("supersettings set attack_cooldown false");
+		ctx.waitTicks(5);
+		check(ctx.computeOnClient(mc -> {
+			mc.player.resetAttackStrengthTicker();
+			return mc.player.getAttackStrengthScale(0);
+		}) == 1, "Angriffspause gilt auf dem Client noch");
+		shot(ctx, "chest-07-hotbar");
+		server.runCommand("clear @a");
+		server.runCommand("supersettings reset");
+		ctx.waitFor(mc -> ClientState.data.changed().isEmpty(), 40);
+	}
+
+	private static String carried(MinecraftServer s) {
+		ItemStack i = s.getPlayerList().getPlayers().getFirst().containerMenu.getCarried();
+		return i.getCount() + " " + BuiltInRegistries.ITEM.getKey(i.getItem()).getPath();
+	}
+
+	private static boolean shown(Screen s, int slot) {
+		return ((BigChestScreen) s).getMenu().slots.get(slot).y >= 0;
+	}
+
+	/** Fensterkoordinaten eines Platzes; die Maße sind hier absichtlich noch einmal von Hand gerechnet. */
+	private static double[] slotAt(ClientGameTestContext ctx, int slot) {
+		return ctx.computeOnClient(mc -> {
+			Screen s = mc.gui.screen();
+			int rows = Math.clamp((s.height - 118) / 18, 3, 12), w = rows < 12 ? 194 : 176;
+			Slot sl = ((BigChestScreen) s).getMenu().slots.get(slot);
+			double g = mc.getWindow().getGuiScale();
+			return new double[]{((s.width - w) / 2 + sl.x + 8) * g, ((s.height - 114 - rows * 18) / 2 + sl.y + 8) * g};
+		});
 	}
 
 	/** Ohne Rechte: alles sichtbar, nichts änderbar. Und die Meldung bei falscher Version. */
@@ -267,10 +478,14 @@ public class MenuClientTest implements FabricClientGameTest {
 	private static void german(ClientGameTestContext ctx) {
 		language(ctx, "de_de", "Fertig");
 		openMenu(ctx);
-		for (String tab : new String[]{"Monster", "Spieler", "Welt"}) {
+		if (has(ctx, "Monster") && !ctx.computeOnClient(mc -> widgets(mc.gui.screen()).stream().anyMatch(w -> !w.active && w.getMessage().getString().equals("Monster")))) {
+			click(ctx, t -> t.equals("Monster"));
+		}
+		for (String tab : new String[]{"Monster", "Spieler", "Welt", "Loot", "Kampf", "Inventar"}) {
 			if (!tab.equals("Monster")) click(ctx, t -> t.startsWith(tab)); // der erste Reiter ist schon offen
 			ctx.waitTicks(5);
 			shot(ctx, "menu-12-de-" + tab.toLowerCase(Locale.ROOT));
+			checkLayout(ctx);
 		}
 		// Tooltip
 		ctx.getInput().setCursorPos(center(ctx)[0] * 0.3, center(ctx)[1] * 0.95);
@@ -599,6 +814,18 @@ public class MenuClientTest implements FabricClientGameTest {
 		ctx.getInput().setCursorPos((from[0] + end[0]) / 2, end[1]);
 		ctx.waitTicks(3);
 		ctx.getInput().setCursorPos(end[0], end[1]);
+		ctx.waitTicks(3);
+		ctx.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		ctx.waitTicks(2);
+	}
+
+	/** Senkrecht ziehen (Scrollbalken). */
+	private static void drag(ClientGameTestContext ctx, double x, double from, double to) {
+		ctx.getInput().setCursorPos(x, from);
+		ctx.waitTick();
+		ctx.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		ctx.waitTicks(2);
+		ctx.getInput().setCursorPos(x, to);
 		ctx.waitTicks(3);
 		ctx.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		ctx.waitTicks(2);

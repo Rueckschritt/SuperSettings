@@ -45,6 +45,12 @@ public final class Settings {
 			"wither_skeleton", "zombie", "zombie_horse", "zombie_villager", "zombified_piglin",
 			"glow_squid", "cod", "pufferfish", "salmon", "tropical_fish", "dolphin", "nautilus", "squid", "axolotl");
 
+	/** Gruppe mit den Einstellungen, vor denen gewarnt wird, siehe {@link Setting#experimental}. */
+	public static final String EXPERIMENTAL = "experimental";
+
+	/** Größte Stapelgröße, die sich einstellen lässt. */
+	public static final int MAX_STACK = 999;
+
 	private static @Nullable Map<String, Setting> all;
 
 	public static synchronized Map<String, Setting> map() {
@@ -143,6 +149,30 @@ public final class Settings {
 		b.number("random_tick_speed", Unit.NONE, 0, 500, 1, 3, VanillaBinding.integer(GameRules.RANDOM_TICK_SPEED));
 		b.bool("fire_spreads", true, VanillaBinding.nonZero(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER));
 		b.bool("mob_griefing", true, VanillaBinding.bool(GameRules.MOB_GRIEFING));
+
+		b.at(Category.LOOT, "drops");
+		b.number("block_drops", Unit.PERCENT, 0, 1000, 10, 100, null);
+		b.number("ore_drops", Unit.PERCENT, 0, 1000, 10, 100, null);
+		b.number("mob_drops", Unit.PERCENT, 0, 1000, 10, 100, null);
+		b.number("bonus_drop_chance", Unit.PERCENT, 0, 100, 1, 0, null);
+		b.at(Category.LOOT, "durability");
+		b.number("item_durability", Unit.PERCENT, 10, 1000, 10, 100, null);
+		b.bool("unbreakable_items", false, null);
+
+		b.at(Category.COMBAT, "fighting");
+		b.bool("attack_cooldown", true, null);
+		b.number("player_damage", Unit.PERCENT, 0, 1000, 10, 100, null);
+		b.bool("pvp", true, VanillaBinding.bool(GameRules.PVP));
+
+		b.at(Category.INVENTORY, "stacks");
+		b.number("stack_size", Unit.NONE, 8, 99, 1, 64, null);
+		b.number("stack_size_16", Unit.NONE, 1, 99, 1, 16, null);
+		b.at(Category.INVENTORY, EXPERIMENTAL);
+		b.bool("big_stacks", false, null);
+		b.number("big_stack_size", Unit.NONE, 100, MAX_STACK, 10, 200, null);
+		b.number("chest_rows", Unit.ROWS, 3, 6, 1, 3, null);
+		b.number("shulker_rows", Unit.ROWS, 3, 6, 1, 3, null);
+		b.number("ender_chest_rows", Unit.ROWS, 3, 6, 1, 3, null);
 		return b.out;
 	}
 

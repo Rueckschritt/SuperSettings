@@ -8,6 +8,8 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 import de.supersettings.Category;
 import de.supersettings.Preset;
 import de.supersettings.Setting;
@@ -42,10 +44,10 @@ public class SettingsScreen extends CompatScreen {
 	private static final int ROW_H = 22;
 	private static final int FOOTER = 30;
 	private static final Identifier RESET_ICON = SuperSettings.id("reset");
-	private static final int GOLD = 0xFFFFD866, WHITE = 0xFFFFFFFF, GRAY = 0xFFAAAAAA;
+	private static final int GOLD = 0xFFFFD866, WHITE = 0xFFFFFFFF, GRAY = 0xFFAAAAAA, BLUE = 0xFF7FD4FF, ORANGE = 0xFFFFA040, RED = 0xFFFF7777;
 
-	/** Eine Zeile der Liste: entweder Überschrift oder Einstellung. */
-	private record Row(@Nullable Component header, @Nullable Setting setting) {
+	/** Eine Zeile der Liste: Überschrift, Warnung oder Einstellung. */
+	private record Row(@Nullable Component text, int color, boolean line, @Nullable Setting setting) {
 	}
 
 	/** Bleibt gemerkt, bis das Spiel beendet wird. */
@@ -54,8 +56,8 @@ public class SettingsScreen extends CompatScreen {
 	private final @Nullable Screen parent;
 	private final SettingsSource source;
 	private String search = "";
-	/** Oberkante der Liste; rückt tiefer, wenn die Modi zwei Zeilen brauchen. */
-	private int listTop = 72;
+	/** Oberkante der Liste; rückt tiefer, wenn Modi oder Reiter zwei Zeilen brauchen. */
+	private int listTop = 72, tabsTop;
 	private int scroll;
 	private boolean draggingBar;
 	private int seenVersion = -1;
@@ -115,11 +117,32 @@ public class SettingsScreen extends CompatScreen {
 		unsent.put(s.id, v);
 	}
 
-	private void flush() {
-		if (unsent.isEmpty()) return;
-		Map<String, Integer> send = Map.copyOf(unsent);
+	/**
+	 * Änderungen abschicken. Vor dem Einschalten von etwas Experimentellem wird erst gefragt; dann ist das Ergebnis
+	 * {@code true} und der Aufrufer darf keinen anderen Bildschirm öffnen.
+	 */
+	private boolean flush() {
+		if (unsent.isEmpty()) return false;
+		Map<String, Integer> send = new HashMap<>(unsent), risky = new HashMap<>();
 		unsent.clear();
-		source.set(send);
+		for (String id : List.copyOf(send.keySet())) {
+			Setting s = Settings.require(id);
+			if (s.risky() && source.get(s) == s.def && send.get(id) != s.def) risky.put(id, send.remove(id));
+		}
+		if (!send.isEmpty()) source.set(send);
+		if (risky.isEmpty()) return false;
+		Component warning = Settings.require(risky.keySet().iterator().next()).warning();
+		minecraft.gui.setScreen(new ConfirmScreen(yes -> {
+			if (yes) source.set(risky);
+			minecraft.gui.setScreen(this); // baut sich neu auf; ohne "Ja" steht wieder der alte Wert da
+		}, SuperSettings.t("warning.title").withStyle(ChatFormatting.GOLD), warning));
+		return true;
+	}
+
+	/** Einstellung ohne Wirkung, weil ihr Schalter aus ist? */
+	private boolean waiting(Setting s) {
+		Setting needed = s.requires();
+		return needed != null && value(needed) == 0;
 	}
 
 	// ---- Aufbau ----
@@ -162,18 +185,17 @@ public class SettingsScreen extends CompatScreen {
 			buttons.add(b);
 		}
 		buttons.add(Button.builder(SuperSettings.t("menu.own_presets"), b -> {
-			flush();
-			minecraft.gui.setScreen(new PresetScreen(this, source));
+			if (!flush()) minecraft.gui.setScreen(new PresetScreen(this, source));
 		}).tooltip(Tooltip.create(SuperSettings.t("menu.own_presets.tip"))).build());
 		// In schmalen Fenstern auf zwei Zeilen verteilen, damit kein Name abgeschnitten wird
 		boolean twoRows = buttons.stream().mapToInt(b -> font.width(b.getMessage()) + 10).sum() > w;
-		listTop = twoRows ? 92 : 72;
 		if (twoRows) {
 			placeRow(buttons.subList(0, 4), x, 26, w);
 			placeRow(buttons.subList(4, buttons.size()), x, 46, w);
 		} else {
 			placeRow(buttons, x, 26, w);
 		}
+		tabsTop = twoRows ? 68 : 48;
 	}
 
 	/** Knöpfe nebeneinander: so breit wie ihr Text, der restliche Platz gleichmäßig verteilt. */
@@ -190,20 +212,31 @@ public class SettingsScreen extends CompatScreen {
 	}
 
 	private void initTabs(int x, int w) {
-		int n = Category.values().length, gap = 2;
 		Map<String, Integer> now = changed();
+		List<Button> tabs = new ArrayList<>();
+		int needed = 0;
 		for (Category c : Category.values()) {
-			int i = c.ordinal(), from = x + (w + gap) * i / n, to = x + (w + gap) * (i + 1) / n - gap;
 			long count = now.keySet().stream().map(Settings::get).filter(s -> s != null && s.category == c).count();
 			MutableComponent label = c.text().copy();
+			needed += font.width(label) + 32; // mit Platz für " (99)", damit die Liste beim Ändern nicht springt
 			if (count > 0) label.append(Component.literal(" (" + count + ")").withColor(GOLD));
-			addRenderableWidget(Button.builder(label, b -> {
+			Button b = Button.builder(label, btn -> {
 				tab = c;
 				search = "";
 				scroll = 0;
 				rebuildWidgets();
-			}).bounds(from, listTop - 24, to - from, 18).build()).active = c != tab || !search.isBlank();
+			}).build();
+			b.active = c != tab || !search.isBlank();
+			tabs.add(b);
 		}
+		boolean twoRows = needed > w;
+		if (twoRows) {
+			placeRow(tabs.subList(0, 3), x, tabsTop, w);
+			placeRow(tabs.subList(3, tabs.size()), x, tabsTop + 20, w);
+		} else {
+			placeRow(tabs, x, tabsTop, w);
+		}
+		listTop = tabsTop + (twoRows ? 44 : 24);
 	}
 
 	private void initFooter(int x, int w) {
@@ -215,13 +248,24 @@ public class SettingsScreen extends CompatScreen {
 			rebuildWidgets();
 		}).bounds(x, y, bw, 20).tooltip(Tooltip.create(SuperSettings.t("menu.reset_tab.tip", tab.text()))).build()).active = edit;
 		addRenderableWidget(Button.builder(SuperSettings.t("menu.reset_all"), b -> confirm(SuperSettings.t("menu.reset_all.confirm"),
-				() -> source.applyPreset(Preset.NORMAL.id))).bounds(x + bw + gap, y, bw, 20).build()).active = edit;
+				this::resetAll)).bounds(x + bw + gap, y, bw, 20).build()).active = edit;
 		addRenderableWidget(Button.builder(SuperSettings.t("menu.done"), b -> onClose()).bounds(x + (bw + gap) * 2, y, w - (bw + gap) * 2, 20).build());
+	}
+
+	private void resetAll() {
+		source.applyPreset(Preset.NORMAL.id);
+		// Presets fassen Experimentelles nicht an
+		Map<String, Integer> rest = new HashMap<>();
+		for (String id : source.changed().keySet()) {
+			Setting s = Settings.get(id);
+			if (s != null && s.experimental()) rest.put(id, s.def);
+		}
+		if (!rest.isEmpty()) source.set(rest);
 	}
 
 	/** Ein Preset überschreibt alles. Eigene Änderungen gehen dabei verloren, also vorher fragen. */
 	void choosePreset(String name, Component label) {
-		flush();
+		if (flush()) return;
 		Map<String, Integer> now = changed();
 		if (!now.isEmpty() && Preset.match(now) == null) {
 			confirm(SuperSettings.t("menu.preset.confirm", label), () -> source.applyPreset(name));
@@ -255,10 +299,12 @@ public class SettingsScreen extends CompatScreen {
 			if (!g.equals(group)) {
 				Component header = SuperSettings.t("group." + s.group);
 				if (!search.isBlank()) header = s.category.text().copy().append(" › ").append(header);
-				out.add(new Row(header, null));
+				boolean experimental = s.experimental();
+				out.add(new Row(header, experimental ? ORANGE : BLUE, true, null));
+				if (experimental) out.add(new Row(SuperSettings.t("warning.short"), RED, false, null));
 				group = g;
 			}
-			out.add(new Row(null, s));
+			out.add(new Row(null, 0, false, s));
 		}
 		return out;
 	}
@@ -281,7 +327,7 @@ public class SettingsScreen extends CompatScreen {
 	}
 
 	private void addControls(Setting s, int y) {
-		boolean edit = source.canEdit() && !source.locked(s);
+		boolean edit = source.canEdit() && !source.locked(s) && !waiting(s);
 		int cw = controlW(), right = left() + contentW() - (maxScroll() > 0 ? 10 : 0);
 		SpriteIconButton reset = SpriteIconButton.builder(SuperSettings.t("menu.reset_one", s.valueText(s.def)), b -> {
 			change(s, s.def);
@@ -331,8 +377,7 @@ public class SettingsScreen extends CompatScreen {
 
 	private void scrollTo(int row) {
 		int target = Math.clamp(row, 0, maxScroll());
-		if (target == scroll) return;
-		flush();
+		if (target == scroll || flush()) return;
 		scroll = target;
 		placeRowWidgets();
 	}
@@ -351,7 +396,7 @@ public class SettingsScreen extends CompatScreen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		int bar = left() + contentW() - 6;
-		if (maxScroll() > 0 && event.button() == 0 && event.x() >= bar && event.x() < bar + 8 && event.y() >= listTop && event.y() < height - FOOTER) {
+		if (maxScroll() > 0 && event.button() == InputConstants.MOUSE_BUTTON_LEFT && event.x() >= bar && event.x() < bar + 8 && event.y() >= listTop && event.y() < height - FOOTER) {
 			draggingBar = true;
 			dragBar(event.y());
 			return true;
@@ -398,8 +443,7 @@ public class SettingsScreen extends CompatScreen {
 	public void tick() {
 		super.tick();
 		if (isDragging() || draggingBar) return; // Regler wird noch gezogen
-		flush();
-		if (seenVersion != source.version()) refresh();
+		if (!flush() && seenVersion != source.version()) refresh();
 	}
 
 	/** Neue Daten: alles neu aufbauen, aber Suche und Cursor behalten. */
@@ -411,8 +455,7 @@ public class SettingsScreen extends CompatScreen {
 
 	@Override
 	public void onClose() {
-		flush();
-		minecraft.gui.setScreen(parent);
+		if (!flush()) minecraft.gui.setScreen(parent);
 	}
 
 	@Override
@@ -440,9 +483,9 @@ public class SettingsScreen extends CompatScreen {
 		for (int i = 0; i < visibleRows() && scroll + i < rows.size(); i++) {
 			Row row = rows.get(scroll + i);
 			int y = listTop + i * ROW_H;
-			if (row.header() != null) {
-				g.text(font, row.header(), x + 2, y + 10, 0xFF7FD4FF, true);
-				g.fill(x, y + 20, listRight, y + 21, 0x607FD4FF);
+			if (row.text() != null) {
+				g.text(font, fit(row.text(), listRight - x - 4), x + 2, y + (row.line() ? 10 : 6), row.color(), true);
+				if (row.line()) g.fill(x, y + 20, listRight, y + 21, row.color() & 0x60FFFFFF);
 				continue;
 			}
 			Setting s = row.setting();
@@ -453,7 +496,7 @@ public class SettingsScreen extends CompatScreen {
 			}
 			boolean modified = value(s) != s.def;
 			if (modified) g.fill(x, y + 4, x + 2, y + 18, GOLD);
-			g.text(font, fit(s.name(), listRight - 24 - controlW() - x - 10), x + 6, y + 7, modified ? GOLD : WHITE, true);
+			g.text(font, fit(s.name(), listRight - 24 - controlW() - x - 10), x + 6, y + 7, waiting(s) ? GRAY : modified ? GOLD : WHITE, true);
 		}
 		if (maxScroll() > 0) {
 			int h = visibleRows() * ROW_H, bar = x + w - 6, by = listTop + (h - barHeight()) * scroll / maxScroll();
@@ -470,6 +513,7 @@ public class SettingsScreen extends CompatScreen {
 		lines.addAll(font.split(s.description().copy().withStyle(ChatFormatting.GRAY), w));
 		lines.addAll(font.split(SuperSettings.t("menu.default", s.valueText(s.def)).withStyle(ChatFormatting.GREEN), w));
 		if (source.locked(s)) lines.addAll(font.split(SuperSettings.t("msg.locked", s.name()).withStyle(ChatFormatting.RED), w));
+		if (waiting(s)) lines.addAll(font.split(SuperSettings.t("menu.requires", s.requires().name()).withStyle(ChatFormatting.RED), w));
 		lines.addAll(font.split(Component.literal(s.id).withStyle(ChatFormatting.DARK_GRAY), w));
 		g.setTooltipForNextFrame(font, lines, mouseX, mouseY);
 	}

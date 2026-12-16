@@ -62,19 +62,19 @@ public enum Preset {
 
 	/**
 	 * Welches Preset entspricht diesen Abweichungen? {@code null} = Custom. Die Vanilla-Schwierigkeit
-	 * zählt nicht mit: eine frische Welt auf "Einfach" ist trotzdem "Normal (Vanilla)", und in
+	 * und experimentelle Werte zählen nicht mit: eine frische Welt auf "Einfach" ist trotzdem "Normal (Vanilla)", und in
 	 * Hardcore-Welten lässt sie sich gar nicht ändern.
 	 */
 	public static @Nullable Preset match(Map<String, Integer> changed) {
 		for (Preset p : values()) {
-			if (withoutDifficulty(changed).equals(withoutDifficulty(p.changes()))) return p;
+			if (comparable(changed).equals(comparable(p.changes()))) return p;
 		}
 		return null;
 	}
 
-	private static Map<String, Integer> withoutDifficulty(Map<String, Integer> values) {
+	private static Map<String, Integer> comparable(Map<String, Integer> values) {
 		Map<String, Integer> out = new TreeMap<>(values);
-		out.remove("difficulty");
+		out.keySet().removeIf(id -> id.equals("difficulty") || Settings.get(id) instanceof Setting s && s.experimental());
 		return out;
 	}
 }

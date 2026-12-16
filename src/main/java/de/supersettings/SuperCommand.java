@@ -42,7 +42,8 @@ public final class SuperCommand {
 						.then(Commands.literal("set")
 								.then(Commands.argument("name", TextArguments.word()).suggests(TextArguments.suggest(SuperCommand::suggestNames))
 										.then(Commands.argument("value", TextArguments.word()).suggests(TextArguments.suggest(SuperCommand::suggestValues))
-												.executes(editing(SuperCommand::set)))))
+												.executes(editing(ctx -> set(ctx, false)))
+												.then(Commands.literal("confirm").executes(editing(ctx -> set(ctx, true)))))))
 						.then(Commands.literal("preset")
 								.then(Commands.argument("preset", TextArguments.rest()).suggests(TextArguments.suggest((c, b) -> suggestPresets(b, true)))
 										.executes(editing(SuperCommand::preset))))
@@ -96,7 +97,7 @@ public final class SuperCommand {
 		return 1;
 	}
 
-	private static int set(CommandContext<CommandSourceStack> ctx) {
+	private static int set(CommandContext<CommandSourceStack> ctx, boolean confirmed) {
 		Setting s = setting(ctx);
 		if (s == null) return 0;
 		String text = StringArgumentType.getString(ctx, "value");
@@ -107,6 +108,10 @@ public final class SuperCommand {
 				case CHOICE -> String.join(", ", s.choices);
 				case INT -> s.min + " – " + s.max;
 			}));
+		}
+		// Wie im Menü: vor dem Einschalten von Experimentellem warnen
+		if (s.risky() && !confirmed && v != s.def && SettingsManager.values().get(s) == s.def) {
+			return fail(ctx, SuperSettings.t("msg.confirm", s.warning(), "/supersettings set " + s.id + " " + text + " confirm"));
 		}
 		SettingsManager.set(Map.of(s.id, v));
 		// Tatsächlichen Wert melden (in Hardcore-Welten lässt sich z. B. die Schwierigkeit nicht ändern)

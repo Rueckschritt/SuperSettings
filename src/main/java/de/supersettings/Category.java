@@ -6,7 +6,7 @@ import net.minecraft.network.chat.Component;
 
 /** Ein Reiter im Menü. */
 public enum Category {
-	MONSTERS, PLAYER, WORLD;
+	MONSTERS, PLAYER, WORLD, LOOT, COMBAT, INVENTORY;
 
 	public final String id = name().toLowerCase(Locale.ROOT);
 

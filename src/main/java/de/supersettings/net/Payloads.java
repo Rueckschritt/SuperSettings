@@ -22,7 +22,7 @@ public final class Payloads {
 	}
 
 	/** Erhöhen, sobald sich eines der Pakete (außer Hello) ändert. */
-	public static final int PROTOCOL = 1;
+	public static final int PROTOCOL = 2;
 
 	private static final StreamCodec<ByteBuf, Map<String, Integer>> VALUES =
 			ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT, 4096);

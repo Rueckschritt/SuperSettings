@@ -3,19 +3,35 @@
 	"package": "de.supersettings.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
+		"BlockStateMixin",
+		"BundleContentsMixin",
+		"ChestBlockEntityMixin",
+		"ChestMenuMixin",
+		"CompoundContainerMixin",
+		"ContainerClickPacketMixin",
+		"ContainerMixin",
+		"ContainersMixin",
 		"CreeperMixin",
 		"CustomSpawnersMixin",
 		"EndermanTakeBlockMixin",
 		"ExperienceOrbMixin",
 		"FoodDataMixin",
+		"ItemEntityMixin",
+		"ItemInstanceMixin",
+		"ItemStackMixin",
+		"ItemStackTemplateMixin",
 		"LivingEntityMixin",
 		"MobCountsMixin",
 		"MonsterMixin",
 		"NaturalSpawnerMixin",
+		"PlayerEnderChestMixin",
 		"PlayerMixin",
 		"ServerPlayerMixin",
+		"ShulkerBoxBlockEntityMixin",
 		"SpawnStateMixin",
 		"SwellGoalMixin"
 	],
-	"injectors": { "defaultRequire": 1 }
+	"injectors": {
+		"defaultRequire": 1
+	}
 }

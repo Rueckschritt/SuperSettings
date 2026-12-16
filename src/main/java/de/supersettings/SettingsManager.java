@@ -6,6 +6,7 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import de.supersettings.logic.BigChests;
 import de.supersettings.logic.EntityScaling;
 import de.supersettings.logic.RespawnProtection;
 import de.supersettings.logic.TimeAndWeather;
@@ -33,7 +34,7 @@ public final class SettingsManager {
 			server = null;
 			values = null;
 			lastKnown = Map.of();
-			Live.set(null);
+			Live.set(null, false);
 			RespawnProtection.clear();
 			TimeAndWeather.forget();
 		});
@@ -58,7 +59,15 @@ public final class SettingsManager {
 			st.setDirty();
 		}
 		lastKnown = values.changed();
-		Live.set(values);
+		activate(st);
+	}
+
+	private static void activate(SettingsState st) {
+		Live.set(values, st.stacksChanged);
+		if (Live.get().stacksChanged() && !st.stacksChanged) {
+			st.stacksChanged = true;
+			st.setDirty();
+		}
 	}
 
 	public static SettingsState state(MinecraftServer s) {
@@ -114,7 +123,10 @@ public final class SettingsManager {
 		if (save) state(s).setDirty();
 		Live old = Live.get();
 		lastKnown = values().changed();
-		Live.set(values());
+		activate(state(s));
+		if (old.chestRows != Live.get().chestRows || old.shulkerRows != Live.get().shulkerRows || old.enderRows != Live.get().enderRows) {
+			BigChests.closeOpen(s);
+		}
 		EntityScaling.update(s, old, Live.get());
 		ServerNet.syncAll(s);
 	}

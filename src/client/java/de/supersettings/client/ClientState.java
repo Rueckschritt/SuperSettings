@@ -2,7 +2,9 @@ package de.supersettings.client;
 
 import org.jspecify.annotations.Nullable;
 
+import de.supersettings.Live;
 import de.supersettings.net.Payloads;
+import net.minecraft.client.Minecraft;
 
 /** Was der Client über die Einstellungen des Servers weiß. */
 public final class ClientState {
@@ -18,11 +20,18 @@ public final class ClientState {
 
 	public static void update(Payloads.Sync sync) {
 		data = sync;
+		if (remote()) Live.setRemote(sync.changed());
 		version++;
+	}
+
+	/** Im Einzelspieler und als Gastgeber gelten die Werte des eingebauten Servers, er setzt sie selbst. */
+	private static boolean remote() {
+		return Minecraft.getInstance().getSingleplayerServer() == null;
 	}
 
 	public static void clear() {
 		data = null;
+		if (remote()) Live.setRemote(null);
 		server = null;
 		version++;
 	}

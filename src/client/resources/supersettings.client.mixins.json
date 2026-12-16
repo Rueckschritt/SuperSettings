@@ -3,10 +3,15 @@
 	"package": "de.supersettings.client.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
+		"ContainerScreenAccessor",
 		"CreateWorldGameTabMixin",
 		"CreateWorldScreenMixin",
 		"GridLayoutTabMixin",
+		"GuiGraphicsExtractorMixin",
+		"SlotAccessor",
 		"WorldOpenFlowsMixin"
 	],
-	"injectors": { "defaultRequire": 1 }
+	"injectors": {
+		"defaultRequire": 1
+	}
 }

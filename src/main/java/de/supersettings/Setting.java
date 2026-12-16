@@ -19,7 +19,7 @@ public final class Setting {
 
 	/** Wie eine Zahl angezeigt wird. NO_LIMIT: 0 bedeutet "kein Limit". */
 	public enum Unit {
-		NONE, PERCENT, MINUTES, SECONDS, HEARTS, NO_LIMIT
+		NONE, PERCENT, MINUTES, SECONDS, HEARTS, NO_LIMIT, ROWS
 	}
 
 	public final String id;
@@ -55,6 +55,29 @@ public final class Setting {
 		return Math.clamp(value, min, max);
 	}
 
+	/**
+	 * Kann beim Entfernen der Mod Items kosten. Solche Werte gehören fest zur Welt: Presets enthalten und
+	 * verändern sie nie, und das Einschalten muss bestätigt werden.
+	 */
+	public boolean experimental() {
+		return group.equals(Settings.EXPERIMENTAL);
+	}
+
+	/** Schalter, ohne den diese Einstellung nichts bewirkt, oder {@code null}. */
+	public @Nullable Setting requires() {
+		return id.equals("big_stack_size") ? Settings.require("big_stacks") : null;
+	}
+
+	/** Muss das Verlassen des Standardwerts bestätigt werden? (Die große Stapelgröße allein bewirkt noch nichts.) */
+	public boolean risky() {
+		return experimental() && requires() == null;
+	}
+
+	/** Frage vor dem Einschalten. */
+	public Component warning() {
+		return SuperSettings.t(id.equals("big_stacks") ? "warning.big_stacks" : "warning.chests");
+	}
+
 	public Component name() {
 		return mob != null ? mob.getDescription() : SuperSettings.t("setting." + id);
 	}
@@ -73,6 +96,7 @@ public final class Setting {
 				case MINUTES -> SuperSettings.t("value.minutes", v);
 				case SECONDS -> v == 0 ? SuperSettings.t("value.off") : SuperSettings.t("value.seconds", v);
 				case HEARTS -> Component.literal(v + " ❤");
+				case ROWS -> SuperSettings.t("value.rows", v);
 				case NO_LIMIT -> v == 0 ? SuperSettings.t("value.no_limit") : Component.literal(Integer.toString(v));
 				case NONE -> Component.literal(Integer.toString(v));
 			};
