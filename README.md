@@ -13,7 +13,7 @@ Fabric mod for Minecraft **26.2, 26.3 and 26.4**. Work in progress (stage 1 of 3
 - **Monsters & Animals:** mob caps, limits per chunk, every naturally spawning mob on/off and 0–500 %, monster health, damage and speed, creeper explosions (normal / no block damage / off), endermen, monsters by day.
 - **Player:** maximum hearts, hunger, regeneration, keep inventory, XP multiplier, respawn protection, fall, fire, drowning and freeze damage.
 - **World & Time:** length of day and night, stop time, weather, random tick speed, fire spread, mob griefing.
-- **Template for new worlds:** *Create New World → More → SuperSettings*.
+- **Create New World:** the most important settings (mode, hearts, keep inventory, monsters, day length) are right on the first page; *More settings…* opens the full menu. Everything applies from the moment the world is generated. *Re-Create* copies the settings of the old world.
 - Search, explanations for every setting, changed values in gold, one-click reset.
 
 ## Usage
@@ -67,7 +67,7 @@ Fabric-Mod für Minecraft **26.2, 26.3 und 26.4**. Noch in Arbeit (Etappe 1 von 
 - **Monster & Tiere:** Spawn-Caps, Grenzen pro Chunk, jeder natürlich spawnende Mob an/aus und 0–500 %, Leben, Schaden und Tempo der Monster, Creeper-Explosionen (normal / kein Blockschaden / aus), Endermen, Monster am Tag.
 - **Spieler:** maximale Herzen, Hunger, Regeneration, Inventar behalten, XP-Multiplikator, Respawn-Schutz, Fall-, Feuer-, Ertrinkungs- und Frostschaden.
 - **Welt & Zeit:** Länge von Tag und Nacht, Zeit anhalten, Wetter, Random-Tick-Speed, Feuerausbreitung, Mob-Griefing.
-- **Vorlage für neue Welten:** *Neue Welt erstellen → Mehr → SuperSettings*.
+- **Neue Welt erstellen:** Die wichtigsten Einstellungen (Modus, Herzen, Inventar behalten, Monster, Tageslänge) stehen direkt auf der ersten Seite; *Mehr Einstellungen…* öffnet das ganze Menü. Alles gilt schon beim Erzeugen der Welt. *Neu erstellen* übernimmt die Einstellungen der alten Welt.
 - Suche, Erklärung zu jeder Einstellung, geänderte Werte in Gold, Zurücksetzen mit einem Klick.
 
 ### Bedienung

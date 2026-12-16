@@ -1,11 +1,18 @@
 package de.supersettings;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.TreeMap;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
@@ -37,5 +44,21 @@ public final class SettingsState extends SavedData {
 		this.values.putAll(values);
 		this.clockControlled = clockControlled;
 		this.weatherControlled = weatherControlled;
+	}
+
+	/**
+	 * Werte einer Welt lesen, die gerade nicht läuft; leer, wenn sie keine hat. Liest selbst statt über
+	 * {@code LevelStorageSource.readExistingSavedData}: das verlangt ab 26.4 einen DataFixer-Typ, den Mods nicht haben.
+	 */
+	public static Map<String, Integer> readFrom(Path dataFolder) {
+		Path file = TYPE.id().withSuffix(".dat").resolveAgainst(dataFolder);
+		if (!Files.exists(file)) return Map.of();
+		try {
+			CompoundTag data = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompoundOrEmpty("data");
+			return CODEC.parse(NbtOps.INSTANCE, data).getOrThrow().values;
+		} catch (IOException | RuntimeException e) {
+			SuperSettings.LOGGER.warn("Einstellungen der alten Welt sind nicht lesbar: {}", file, e);
+			return Map.of();
+		}
 	}
 }

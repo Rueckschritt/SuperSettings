@@ -12,6 +12,7 @@ import de.supersettings.SettingsManager;
 import de.supersettings.SuperSettings;
 import de.supersettings.client.ClientState;
 import de.supersettings.client.SuperSettingsClient;
+import de.supersettings.client.WorldTemplateHolder;
 import de.supersettings.client.compat.CompatScreen;
 import de.supersettings.client.screen.PresetScreen;
 import de.supersettings.client.screen.SettingsScreen;
@@ -21,6 +22,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -32,10 +34,12 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
-import net.minecraft.server.MinecraftServer;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.Level;
 
 /**
  * Bedient das Menü im echten Client mit Tastatur und Maus und macht Screenshots.
@@ -86,7 +90,7 @@ public class MenuClientTest implements FabricClientGameTest {
 			check(now.equals("{keep_inventory=1, max_hearts=14, mob.bat=0, weather=2} 28.0 true"), "Nach dem Neuladen: " + now);
 			System.out.println("[Test] Neu geladen: " + now);
 		}
-		newWorld(ctx);
+		newWorld(ctx, resizable);
 		draft(ctx);
 	}
 
@@ -286,32 +290,157 @@ public class MenuClientTest implements FabricClientGameTest {
 
 	// ---- Neue Welt erstellen ----
 
-	private static void newWorld(ClientGameTestContext ctx) {
+	/** Werte in dem Moment, in dem die erste Welt lädt, also vor dem ersten Chunk. */
+	private static volatile String atGeneration = "";
+
+	private static void newWorld(ClientGameTestContext ctx, boolean resizable) {
+		ServerLevelEvents.LOAD.register((server, level) -> {
+			if (level.dimension() == Level.OVERWORLD) atGeneration = value("max_hearts") + " " + value("spawn_monsters") + " " + value("monster_health");
+		});
+		openFresh(ctx);
+		check(has(ctx, "SuperSettings: Normal") && draftValues(ctx).keySet().stream().allMatch("difficulty"::equals), "Frischer Bildschirm ist nicht Vanilla: " + draftValues(ctx));
+		checkAllVisible(ctx);
+		shot(ctx, "new-01-game-tab");
+
+		// Unter "Mehr" gibt es keinen zweiten Eintrag
+		click(ctx, t -> t.equals("More"));
+		ctx.waitTicks(3);
+		check(ctx.computeOnClient(mc -> texts(mc.gui.screen())).stream().noneMatch(t -> t.contains("SuperSettings")), "Doppelter Eintrag unter \"Mehr\"");
+		shot(ctx, "new-02-more-tab");
+		click(ctx, t -> t.equals("Game"));
+		ctx.waitTicks(3);
+
+		// Erste Seite bedienen
+		click(ctx, t -> t.equals("Mode: Normal"));
+		check(has(ctx, "SuperSettings: Hard"), "Modus schaltet nicht auf Hard");
+		click(ctx, t -> t.equals("Monsters: More (90)"));
+		click(ctx, t -> t.startsWith("Keep inventory"));
+		dragSlider(ctx, t -> t.startsWith("Max"), 1.0);
+		check(draftValues(ctx).get("max_hearts") == 100 && draftValues(ctx).get("spawn_monsters") == 0 && draftValues(ctx).get("keep_inventory") == 1,
+				"Erste Seite schreibt falsch: " + draftValues(ctx));
+		check(has(ctx, "SuperSettings: Hard + 3 changes") && has(ctx, "Monsters: Off"), "Hinweis fehlt: " + ctx.computeOnClient(mc -> texts(mc.gui.screen())));
+		ctx.waitTicks(3);
+		shot(ctx, "new-03-changed");
+
+		// Moduswechsel fragt erst, "Nein" behält alles
+		click(ctx, t -> t.equals("Mode: Hard (+3)"));
+		ctx.waitFor(mc -> mc.gui.screen() instanceof ConfirmScreen, 40);
+		ctx.waitTicks(25);
+		click(ctx, t -> t.equals("No"));
+		ctx.waitFor(mc -> mc.gui.screen() instanceof CreateWorldScreen, 40);
+		check(has(ctx, "SuperSettings: Hard + 3 changes"), "Nein hat trotzdem geändert");
+
+		// Großes Menü zeigt dieselben Werte, Änderungen dort landen auf der ersten Seite
+		click(ctx, t -> t.equals("More settings…"));
+		ctx.waitFor(mc -> mc.gui.screen() instanceof SettingsScreen, 40);
+		click(ctx, t -> t.startsWith("Player"));
+		ctx.waitTicks(3);
+		shot(ctx, "new-04-full-menu");
+		checkLayout(ctx);
+		dragSlider(ctx, t -> t.equals("100 ❤"), 0.0);
+		click(ctx, t -> t.startsWith("World"));
+		ctx.waitTicks(2);
+		dragSlider(ctx, t -> t.equals("10 min"), 1.0);
+		click(ctx, t -> t.equals("Done"));
+		ctx.waitFor(mc -> mc.gui.screen() instanceof CreateWorldScreen, 40);
+		ctx.waitTicks(3);
+		check(has(ctx, "SuperSettings: Hard + 4 changes") && ctx.computeOnClient(mc -> texts(mc.gui.screen())).stream().anyMatch(t -> t.endsWith(": 1 ❤"))
+				&& ctx.computeOnClient(mc -> texts(mc.gui.screen())).stream().anyMatch(t -> t.endsWith(": 120 min")),
+				"Menü und erste Seite sind nicht gleich: " + ctx.computeOnClient(mc -> texts(mc.gui.screen())));
+		shot(ctx, "new-05-synced");
+		small(ctx, resizable, "new-06-small");
+
+		Map<String, Integer> chosen = draftValues(ctx);
+		createAndLeave(ctx, chosen);
+		check(atGeneration.equals("1 0 130"), "Beim Erzeugen galten noch andere Werte: " + atGeneration);
+
+		// Neu erstellen: Auswahl wie ein Spieler in der Weltliste
+		ctx.runOnClient(mc -> mc.gui.setScreen(new SelectWorldScreen(new TitleScreen())));
+		ctx.waitFor(mc -> worldEntry(mc.gui.screen()) != null, 400);
+		ctx.waitTicks(5);
+		ctx.runOnClient(mc -> {
+			for (GuiEventListener l : mc.gui.screen().children()) if (l instanceof WorldSelectionList list) list.setSelected(worldEntry(mc.gui.screen()));
+		});
+		click(ctx, t -> t.equals("Re-Create"));
+		ctx.waitFor(mc -> mc.gui.screen() instanceof CreateWorldScreen, 1200);
+		ctx.waitTicks(5);
+		check(draftValues(ctx).equals(chosen), "Neu erstellen: " + draftValues(ctx) + " statt " + chosen);
+		check(has(ctx, "SuperSettings: Hard + 4 changes"), "Neu erstellen: Hinweis falsch");
+		shot(ctx, "new-07-recreate");
+		atGeneration = "";
+		createAndLeave(ctx, chosen);
+		check(atGeneration.equals("1 0 130"), "Neu erstellte Welt: " + atGeneration);
+
+		// Danach ist eine ganz neue Welt wieder Vanilla
+		openFresh(ctx);
+		check(has(ctx, "SuperSettings: Normal"), "Werte der alten Welt sind in eine neue gerutscht");
+		// Nach Chaos kommen die eigenen Presets (hier das aus presets())
+		for (int i = 0; i < 4; i++) click(ctx, t -> t.startsWith("Mode: "));
+		check(has(ctx, "Mode: My Preset") && draftValues(ctx).equals(ctx.computeOnClient(mc -> new java.util.TreeMap<>(PresetFiles.load("My Preset")))),
+				"Eigenes Preset auf der ersten Seite: " + draftValues(ctx));
+		language(ctx, "de_de", "Fertig");
+		openFresh(ctx);
+		click(ctx, t -> t.equals("Modus: Normal"));
+		click(ctx, t -> t.startsWith("Inventar behalten"));
+		check(has(ctx, "SuperSettings: Hard + 1 Änderung"), "Deutscher Hinweis fehlt");
+		checkAllVisible(ctx);
+		shot(ctx, "new-08-de");
+		small(ctx, resizable, "new-09-de-small");
+		language(ctx, "en_us", "Done");
+		System.out.println("[Test] Neue Welt und Neu erstellen: " + chosen);
+	}
+
+	private static void openFresh(ClientGameTestContext ctx) {
 		ctx.runOnClient(mc -> CreateWorldScreen.openFresh(mc, () -> mc.gui.setScreen(new TitleScreen())));
 		ctx.waitFor(mc -> mc.gui.screen() instanceof CreateWorldScreen, 400);
 		ctx.waitTicks(5);
-		click(ctx, t -> t.equals("More"));
+	}
+
+	/** 320x240. Wo das Fenster nicht verkleinert werden kann (26.4), bekommt nur der Bildschirm die kleine Fläche. */
+	private static void small(ClientGameTestContext ctx, boolean resizable, String name) {
+		if (resizable) ctx.getInput().resizeWindow(640, 480);
+		else ctx.runOnClient(mc -> mc.gui.screen().resize(320, 240));
 		ctx.waitTicks(5);
-		shot(ctx, "menu-14-new-world");
-		click(ctx, t -> t.equals("SuperSettings"));
-		ctx.waitFor(mc -> mc.gui.screen() instanceof SettingsScreen, 40);
-		click(ctx, t -> t.equals("Super Easy"));
-		ctx.waitTicks(3);
-		click(ctx, t -> t.startsWith("Player"));
-		ctx.waitTicks(3);
-		shot(ctx, "menu-15-new-world-settings");
-		click(ctx, t -> t.equals("Done"));
-		ctx.waitFor(mc -> mc.gui.screen() instanceof CreateWorldScreen, 40);
+		checkAllVisible(ctx);
+		shot(ctx, name);
+		if (resizable) ctx.getInput().resizeWindow(1280, 720);
+		else ctx.runOnClient(mc -> mc.gui.screen().resize(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()));
+		ctx.waitTicks(5);
+		checkAllVisible(ctx);
+	}
+
+	/** Alle sechs Bedienelemente sind da, nichts überlappt, nichts ragt heraus. */
+	private static void checkAllVisible(ClientGameTestContext ctx) {
+		checkLayout(ctx);
+		long n = ctx.computeOnClient(mc -> mc.gui.screen().children().stream()
+				.filter(l -> l instanceof AbstractWidget w && CompatScreen.isVisible(w) && w.getHeight() == 20).count());
+		check(n >= 12, "Es fehlen Bedienelemente, nur " + n + " sichtbar"); // 4 Vanilla + 6 eigene + 2 unten
+	}
+
+	private static boolean has(ClientGameTestContext ctx, String text) {
+		return ctx.computeOnClient(mc -> texts(mc.gui.screen())).contains(text);
+	}
+
+	private static Map<String, Integer> draftValues(ClientGameTestContext ctx) {
+		return ctx.computeOnClient(mc -> new java.util.TreeMap<>(((WorldTemplateHolder) mc.gui.screen()).supersettings$draft().changed()));
+	}
+
+	private static WorldSelectionList.WorldListEntry worldEntry(Screen s) {
+		for (GuiEventListener l : s.children()) {
+			if (l instanceof WorldSelectionList list) {
+				for (var e : list.children()) if (e instanceof WorldSelectionList.WorldListEntry w) return w; // zuletzt gespielte zuerst
+			}
+		}
+		return null;
+	}
+
+	private static void createAndLeave(ClientGameTestContext ctx, Map<String, Integer> expected) {
 		click(ctx, t -> t.equals("Create New World"));
 		ctx.waitFor(mc -> mc.player != null && mc.level != null && ClientState.data != null, 2400);
 		ctx.waitTicks(20);
-		String now = ctx.computeOnClient(mc -> {
-			MinecraftServer s = mc.getSingleplayerServer();
-			// Direkt lesen: die Testumgebung hält den Server-Thread in diesem Moment an
-			return String.valueOf(de.supersettings.Preset.match(SettingsManager.values().changed()))
-					+ " " + value("keep_inventory") + " " + s.getPlayerList().getPlayers().getFirst().getMaxHealth();
-		});
-		check(now.equals("SUPER_EASY 1 40.0"), "Vorlage kam nicht in der neuen Welt an: " + now);
+		// Direkt lesen: die Testumgebung hält den Server-Thread in diesem Moment an
+		Map<String, Integer> now = ctx.computeOnClient(mc -> new java.util.TreeMap<>(SettingsManager.values().changed()));
+		check(now.equals(expected), "In der neuen Welt: " + now + " statt " + expected);
 		ctx.runOnClient(mc -> mc.gui.setScreen(null));
 		ctx.runOnClient(mc -> mc.disconnectFromWorld(net.minecraft.network.chat.Component.empty()));
 		ctx.waitFor(mc -> mc.level == null && mc.getSingleplayerServer() == null && !(mc.gui.screen() == null), 1200);
@@ -410,7 +539,8 @@ public class MenuClientTest implements FabricClientGameTest {
 	private static void checkLayout(ClientGameTestContext ctx) {
 		String problem = ctx.computeOnClient(mc -> {
 			Screen s = mc.gui.screen();
-			List<AbstractWidget> ws = s.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).toList();
+			List<AbstractWidget> ws = s.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
+					.filter(CompatScreen::isVisible).toList();
 			for (int i = 0; i < ws.size(); i++) {
 				AbstractWidget a = ws.get(i);
 				if (a.getX() < 0 || a.getY() < 0 || a.getRight() > s.width || a.getBottom() > s.height) return "\"" + a.getMessage().getString() + "\" ragt aus dem Fenster";

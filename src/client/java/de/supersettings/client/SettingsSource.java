@@ -3,7 +3,9 @@ package de.supersettings.client;
 import java.util.List;
 import java.util.Map;
 
+import de.supersettings.Preset;
 import de.supersettings.Setting;
+import de.supersettings.SuperSettings;
 import net.minecraft.network.chat.Component;
 
 /** Woher das Menü seine Werte hat: vom Server ({@link ServerSource}) oder aus einem Entwurf ({@link DraftSource}). */
@@ -24,6 +26,12 @@ public interface SettingsSource {
 
 	/** Lässt sich diese eine Einstellung gerade nicht ändern (Schwierigkeit in Hardcore-Welten)? */
 	boolean locked(Setting s);
+
+	/** Aktueller Modus für die Kopfzeile. */
+	default Component modeText() {
+		Preset p = Preset.match(changed());
+		return p != null ? p.text() : SuperSettings.t("preset.custom");
+	}
 
 	// ---- Presets ----
 

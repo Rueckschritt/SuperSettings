@@ -425,11 +425,9 @@ public class SettingsScreen extends CompatScreen {
 	@Override
 	protected void drawContent(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		int x = left(), w = contentW();
-		Map<String, Integer> now = changed();
-		Preset current = Preset.match(now);
 		int space = w - Math.clamp(w / 3, 90, 150) - 8;
 		g.text(font, fit(title, space), x, 4, GOLD, true);
-		Component mode = SuperSettings.t("menu.mode", current != null ? current.text() : SuperSettings.t("preset.custom"));
+		Component mode = SuperSettings.t("menu.mode", source.modeText());
 		if (!source.canEdit()) mode = mode.copy().append(" – ").append(SuperSettings.t("menu.view_only"));
 		g.text(font, fit(mode, space), x, 15, GRAY, true);
 
