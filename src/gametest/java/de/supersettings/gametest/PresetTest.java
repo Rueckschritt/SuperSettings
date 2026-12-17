@@ -25,6 +25,8 @@ import de.supersettings.Setting;
 import de.supersettings.Settings;
 import de.supersettings.SettingsManager;
 import de.supersettings.SettingsState;
+import de.supersettings.SuperSettings;
+import de.supersettings.net.JoinCheck;
 import de.supersettings.net.Payloads;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -59,6 +61,7 @@ public class PresetTest {
 			worldSave();
 			commands(server, p);
 			network();
+			joinMessage();
 			texts();
 			naturalMobs(server);
 			TestUtil.resetAll();
@@ -70,6 +73,14 @@ public class PresetTest {
 		for (Preset preset : Preset.values()) {
 			check(SettingsManager.applyPreset(preset.id), preset.id + " nicht gefunden");
 			check(Preset.match(SettingsManager.values().changed()) == preset, preset.id + " wird nicht erkannt");
+		}
+		// Die Modi nutzen Loot und Kampf, aber nie etwas Experimentelles oder die Weltgenerierung
+		SettingsManager.applyPreset("super_easy");
+		check(get("ore_drops") == 200 && get("mob_drops") == 200 && get("item_durability") == 300 && get("attack_cooldown") == 0, "Super Easy");
+		SettingsManager.applyPreset("super_hard");
+		check(get("ore_drops") == 50 && get("mob_drops") == 50 && get("item_durability") == 50 && get("attack_cooldown") == 1, "Super Hard");
+		for (Preset preset : Preset.values()) for (String id : preset.changes().keySet()) {
+			check(!Settings.require(id).experimental() && Settings.require(id).category != Category.GENERATION, preset.id + " ändert " + id);
 		}
 		// Eine Änderung -> Custom, zurück -> wieder das Preset
 		SettingsManager.applyPreset("hard");
@@ -107,6 +118,19 @@ public class PresetTest {
 		for (String bad : new String[]{"", " a", "a ", "../x", "a/b", "a.b", "CON", "hard", "Super Hard", "x".repeat(33)}) {
 			check(!PresetFiles.validName(bad), "Name \"" + bad + "\" dürfte nicht erlaubt sein");
 		}
+		// Weitergeben: was exportiert wurde, kommt genauso wieder an; der Name ist immer brauchbar
+		PresetFiles.Shared shared = PresetFiles.read(PresetFiles.toJson(NAME, saved), "");
+		check(shared != null && shared.name().equals(NAME) && shared.values().equals(saved), "Export/Import verändert das Preset: " + shared);
+		String rest = "\",\"settings\":{\"max_hearts\":20}}";
+		check(PresetFiles.read("{\"format\":1,\"name\":\"../../evil/Name!" + rest, "").name().equals("evilName"), "Name wird nicht bereinigt");
+		check(PresetFiles.read("{\"format\":1,\"name\":\"hard" + rest, "").name().equals("My hard"), "Name eines Modus");
+		check(PresetFiles.read("{\"format\":1,\"name\":\"" + "a".repeat(80) + rest, "").name().length() == PresetFiles.MAX_NAME, "Zu langer Name");
+		check(PresetFiles.read("{\"format\":1,\"name\":\"///" + rest, "my file").name().equals("my file"), "Dateiname als Ersatz");
+		check(PresetFiles.read("{\"format\":1,\"settings\":{}}", "").name().equals("Import"), "Preset ohne Namen");
+		for (String no : new String[]{"", "hallo", "{}", "[1]", "{\"format\":1,\"settings\":3}", "{\"format\":99,\"settings\":{}}", "{\"format\":\"x\",\"settings\":{}}"}) {
+			check(PresetFiles.read(no, "x") == null, "Kein Preset, aber angenommen: " + no);
+		}
+
 		// Fremde oder kaputte Inhalte schaden nicht
 		Map<String, Integer> v = PresetFiles.fromJson("{\"format\":1,\"settings\":{\"max_hearts\":20,\"unknown\":3,\"weather\":\"frogs\",\"xp_multiplier\":[1]}}");
 		check(Map.of("max_hearts", 20).equals(v), "Ungültige Werte wurden übernommen: " + v);
@@ -172,6 +196,23 @@ public class PresetTest {
 		check(Arrays.equals(bytes, new byte[]{7, 3, '1', '.', '2'}), "Das Hello-Paket hat sich geändert: " + Arrays.toString(bytes));
 		check(Payloads.Hello.TYPE.id().toString().equals("supersettings:hello"), "Name des Hello-Pakets hat sich geändert!");
 		check(Payloads.Sync.TYPE.id().getPath().endsWith("_v" + Payloads.PROTOCOL), "Sync trägt keine Protokollnummer");
+	}
+
+	/** Die Meldung beim Beitritt muss ohne Sprachdateien der Mod lesbar sein und sagen, was zu tun ist. */
+	private static void joinMessage() {
+		for (boolean other : new boolean[]{false, true}) {
+			for (String lang : new String[]{"de_de", "en_us", ""}) {
+				Component c = JoinCheck.message(other, lang);
+				String text = c.getString();
+				check(text.contains("SuperSettings " + SuperSettings.version()) && text.contains("Modrinth") && text.contains("CurseForge"), "Beitritts-Meldung: " + text);
+				check(text.contains("Dieser Server") == lang.equals("de_de"), "Falsche Sprache für " + lang + ": " + text);
+				check(literal(c), "Meldung braucht Sprachdateien");
+			}
+		}
+	}
+
+	private static boolean literal(Component c) {
+		return !(c.getContents() instanceof TranslatableContents) && c.getSiblings().stream().allMatch(PresetTest::literal);
 	}
 
 	/** Jede Einstellung hat Name und Erklärung auf Englisch und Deutsch. */

@@ -74,6 +74,47 @@ public final class PresetFiles {
 		}
 	}
 
+	/** Ein Preset, das jemand weitergegeben hat. Der Name ist immer gültig. */
+	public record Shared(String name, Map<String, Integer> values) {
+	}
+
+	/**
+	 * Importieren aus der Zwischenablage oder aus einer Datei; {@code null}, wenn der Text kein Preset ist.
+	 *
+	 * @param fallback Name, falls im Text kein brauchbarer steht
+	 */
+	public static @Nullable Shared read(String json, String fallback) {
+		if (json.length() > MAX_FILE) return null;
+		try {
+			Map<String, Integer> values = fromJson(json);
+			JsonElement name = JsonParser.parseString(json).getAsJsonObject().get("name");
+			String wanted = name != null && name.isJsonPrimitive() ? toName(name.getAsString()) : "";
+			if (wanted.isEmpty()) wanted = toName(fallback);
+			return new Shared(wanted.isEmpty() ? "Import" : wanted, values);
+		} catch (RuntimeException e) {
+			SuperSettings.LOGGER.info("Kein importierbares Preset: {}", e.toString());
+			return null;
+		}
+	}
+
+	/** @see #read */
+	public static @Nullable Shared read(Path file) {
+		try {
+			if (!Files.isRegularFile(file) || Files.size(file) > MAX_FILE) return null;
+			return read(Files.readString(file), file.getFileName().toString().replaceFirst("\\.json$", ""));
+		} catch (IOException e) {
+			SuperSettings.LOGGER.info("Datei nicht lesbar: {}", e.toString());
+			return null;
+		}
+	}
+
+	/** Macht aus einem beliebigen Text einen gültigen Namen, notfalls einen leeren. */
+	private static String toName(String text) {
+		String s = text.replaceAll("[^\\p{L}\\p{N} _-]", "").strip();
+		if (s.length() > MAX_NAME) s = s.substring(0, MAX_NAME).strip();
+		return validName(s) ? s : validName("My " + s) ? "My " + s : "";
+	}
+
 	/** Abweichungen vom Standard oder {@code null}, wenn es das Preset nicht gibt oder die Datei kaputt ist. */
 	public static @Nullable Map<String, Integer> load(String name) {
 		if (!validName(name)) return null;

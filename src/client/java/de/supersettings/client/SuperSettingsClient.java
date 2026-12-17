@@ -15,6 +15,7 @@ import de.supersettings.net.Payloads;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -41,6 +42,8 @@ public class SuperSettingsClient implements ClientModInitializer {
 
 		for (MenuType<ChestMenu> type : BigChests.menuTypes()) CompatContainerScreen.register(type, BigChestScreen::new);
 
+		ClientConfigurationNetworking.registerGlobalReceiver(Payloads.Present.TYPE, (payload, ctx) -> { }); // nur das Anmelden zählt
+		ClientPlayNetworking.registerGlobalReceiver(Payloads.PresetData.TYPE, (payload, ctx) -> ClientState.exported(payload));
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.Hello.TYPE, (hello, ctx) -> {
 			ClientState.server = hello;
 			ctx.responseSender().sendPacket(Payloads.Hello.mine());

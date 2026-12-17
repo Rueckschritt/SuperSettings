@@ -8,9 +8,11 @@
 		"fabric-gametest": ["de.supersettings.gametest.SpawnTest", "de.supersettings.gametest.MonsterTest",
 			"de.supersettings.gametest.PlayerTest", "de.supersettings.gametest.WorldTest", "de.supersettings.gametest.PresetTest",
 			"de.supersettings.gametest.LootTest", "de.supersettings.gametest.CombatTest",
-			"de.supersettings.gametest.StackTest", "de.supersettings.gametest.ChestTest"],
-		"fabric-client-gametest": ["de.supersettings.gametest.MenuClientTest"]
+			"de.supersettings.gametest.StackTest", "de.supersettings.gametest.ChestTest", "de.supersettings.gametest.GenerationTest"],
+		"fabric-client-gametest": ["de.supersettings.gametest.MenuClientTest",
+			"de.supersettings.gametest.GenerationClientTest", "de.supersettings.gametest.JoinClientTest"]
 	},
+	"mixins": ["supersettings-gametest.mixins.json"],
 	"depends": {
 		"supersettings": "*",
 		"fabric-gametest-api-v1": "*"

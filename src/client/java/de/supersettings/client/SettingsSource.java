@@ -2,6 +2,7 @@ package de.supersettings.client;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import de.supersettings.Preset;
 import de.supersettings.Setting;
@@ -42,4 +43,13 @@ public interface SettingsSource {
 	void savePreset(String name);
 
 	void deletePreset(String name);
+
+	/** Holt den Inhalt eines eigenen Presets, beim Server mit kurzer Verzögerung. */
+	void exportPreset(String name, Consumer<Map<String, Integer>> then);
+
+	/** Speichert ein Preset, ohne es anzuwenden. */
+	void importPreset(String name, Map<String, Integer> values);
+
+	/** Liegen die Preset-Dateien auf diesem Computer? */
+	boolean localPresets();
 }

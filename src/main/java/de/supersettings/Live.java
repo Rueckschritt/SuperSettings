@@ -1,7 +1,10 @@
 package de.supersettings;
 
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.ToIntFunction;
 
 import org.jspecify.annotations.Nullable;
@@ -39,6 +42,11 @@ public final class Live {
 	public final int blockDrops, oreDrops, mobDrops, bonusDrops, durability, playerDamage;
 	public final boolean unbreakable, attackCooldown;
 	public final int stack, smallStack, chestRows, shulkerRows, enderRows;
+	public final int oreFrequency;
+	public final boolean oresChanged, oreVeins;
+	private final Map<String, Integer> ores = new HashMap<>();
+	/** Namen der abgeschalteten Strukturen, siehe Generation.STRUCTURES. */
+	public final Set<String> structuresOff = new HashSet<>();
 	/** Es kann Stapel geben, die größer sind als gerade erlaubt: nie kürzen. */
 	public final boolean keepBigStacks;
 
@@ -56,6 +64,13 @@ public final class Live {
 				if (s.mob == null || v.applyAsInt(s) == 100) continue;
 				mobPercent.put(s.mob, v.applyAsInt(s));
 				max = Math.max(max, v.applyAsInt(s));
+			}
+			for (Setting s : Settings.all()) {
+				if (s.group.equals(Settings.STRUCTURES) && v.applyAsInt(s) == 0) structuresOff.add(s.id.substring("structure_".length()));
+			}
+			for (String ore : Settings.ORES) {
+				int percent = v.applyAsInt(Settings.require("ore_" + ore));
+				if (percent != 100) ores.put(ore, percent);
 			}
 		}
 		maxMobPercent = max;
@@ -86,6 +101,9 @@ public final class Live {
 		chestRows = read(v, "chest_rows", 3);
 		shulkerRows = read(v, "shulker_rows", 3);
 		enderRows = read(v, "ender_chest_rows", 3);
+		oreFrequency = read(v, "ore_frequency", 100);
+		oresChanged = oreFrequency != 100 || !ores.isEmpty();
+		oreVeins = read(v, "ore_veins", 1) != 0;
 		this.keepBigStacks = keepBigStacks || stacksChanged();
 	}
 
@@ -132,6 +150,11 @@ public final class Live {
 	/** Höchstzahl pro Chunk, 0 = kein Limit. */
 	public int chunkLimit(MobCategory c) {
 		return chunkLimits[c.ordinal()];
+	}
+
+	/** Häufigkeit dieses einen Erzes in Prozent. */
+	public int ore(String name) {
+		return ores.getOrDefault(name, 100);
 	}
 
 	public int mobPercent(EntityType<?> type) {

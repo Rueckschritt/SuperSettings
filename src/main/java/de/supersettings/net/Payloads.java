@@ -22,7 +22,7 @@ public final class Payloads {
 	}
 
 	/** Erhöhen, sobald sich eines der Pakete (außer Hello) ändert. */
-	public static final int PROTOCOL = 2;
+	public static final int PROTOCOL = 3;
 
 	private static final StreamCodec<ByteBuf, Map<String, Integer>> VALUES =
 			ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT, 4096);
@@ -43,6 +43,20 @@ public final class Payloads {
 
 		@Override
 		public Type<Hello> type() {
+			return TYPE;
+		}
+	}
+
+	/**
+	 * Wird nie verschickt. Dass der Client dieses Paket annimmt, verrät dem Server schon vor dem Beitritt,
+	 * dass dort SuperSettings mit demselben Protokoll läuft, siehe {@link JoinCheck}.
+	 */
+	public record Present() implements CustomPacketPayload {
+		public static final Type<Present> TYPE = versioned("present");
+		public static final StreamCodec<ByteBuf, Present> CODEC = StreamCodec.unit(new Present());
+
+		@Override
+		public Type<Present> type() {
 			return TYPE;
 		}
 	}
@@ -76,6 +90,7 @@ public final class Payloads {
 	public static final int APPLY_PRESET = 1;
 	public static final int SAVE_PRESET = 2;
 	public static final int DELETE_PRESET = 3;
+	public static final int EXPORT_PRESET = 4;
 
 	/** Client -> Server: ein Knopfdruck (siehe Konstanten), {@code name} ist das Preset. */
 	public record Action(int kind, String name) implements CustomPacketPayload {
@@ -85,6 +100,18 @@ public final class Payloads {
 
 		@Override
 		public Type<Action> type() {
+			return TYPE;
+		}
+	}
+
+	/** Inhalt eines eigenen Presets. Client -> Server: unter diesem Namen speichern. Server -> Client: Antwort auf EXPORT_PRESET. */
+	public record PresetData(String name, Map<String, Integer> values) implements CustomPacketPayload {
+		public static final Type<PresetData> TYPE = versioned("preset_data");
+		public static final StreamCodec<ByteBuf, PresetData> CODEC = StreamCodec.composite(
+				ByteBufCodecs.stringUtf8(64), PresetData::name, VALUES, PresetData::values, PresetData::new);
+
+		@Override
+		public Type<PresetData> type() {
 			return TYPE;
 		}
 	}

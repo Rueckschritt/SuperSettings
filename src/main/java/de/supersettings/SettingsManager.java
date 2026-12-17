@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.supersettings.logic.BigChests;
 import de.supersettings.logic.EntityScaling;
+import de.supersettings.logic.Generation;
 import de.supersettings.logic.RespawnProtection;
 import de.supersettings.logic.TimeAndWeather;
 import de.supersettings.net.ServerNet;
@@ -37,6 +38,7 @@ public final class SettingsManager {
 			Live.set(null, false);
 			RespawnProtection.clear();
 			TimeAndWeather.forget();
+			Generation.stop();
 		});
 		ServerTickEvents.END_SERVER_TICK.register(s -> {
 			if (values == null) return;
@@ -50,6 +52,7 @@ public final class SettingsManager {
 
 	private static void onStarting(MinecraftServer s) {
 		server = s;
+		Generation.start(s);
 		SettingsState st = state(s);
 		values = new Values(st.values, new ServerAccess(s));
 		Map<String, Integer> template = NewWorldTemplate.take();

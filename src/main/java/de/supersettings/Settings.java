@@ -14,6 +14,8 @@ import org.jspecify.annotations.Nullable;
 
 import de.supersettings.Setting.Type;
 import de.supersettings.Setting.Unit;
+import de.supersettings.compat.CompatGeneration;
+import de.supersettings.logic.Generation;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
@@ -48,8 +50,14 @@ public final class Settings {
 	/** Gruppe mit den Einstellungen, vor denen gewarnt wird, siehe {@link Setting#experimental}. */
 	public static final String EXPERIMENTAL = "experimental";
 
+	/** Gruppe mit den Schaltern "structure_<name>". */
+	public static final String STRUCTURES = "structures";
+
 	/** Größte Stapelgröße, die sich einstellen lässt. */
 	public static final int MAX_STACK = 999;
+
+	/** Erze mit eigenem Regler "ore_<name>". */
+	public static final List<String> ORES = List.of("coal", "copper", "iron", "gold", "redstone", "lapis", "diamond", "emerald", "quartz", "ancient_debris");
 
 	private static @Nullable Map<String, Setting> all;
 
@@ -173,6 +181,15 @@ public final class Settings {
 		b.number("chest_rows", Unit.ROWS, 3, 6, 1, 3, null);
 		b.number("shulker_rows", Unit.ROWS, 3, 6, 1, 3, null);
 		b.number("ender_chest_rows", Unit.ROWS, 3, 6, 1, 3, null);
+
+		b.at(Category.GENERATION, "ores");
+		b.number("ore_frequency", Unit.PERCENT, 0, 500, 10, 100, null);
+		for (String ore : ORES) b.number("ore_" + ore, Unit.PERCENT, 0, 500, 10, 100, null);
+		b.bool("ore_veins", true, null);
+		b.at(Category.GENERATION, STRUCTURES);
+		for (String structure : Generation.STRUCTURES) {
+			if (!structure.equals("abandoned_camp") || CompatGeneration.ABANDONED_CAMPS) b.bool("structure_" + structure, true, null);
+		}
 		return b.out;
 	}
 

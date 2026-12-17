@@ -46,7 +46,7 @@ public class SettingsScreen extends CompatScreen {
 	private static final Identifier RESET_ICON = SuperSettings.id("reset");
 	private static final int GOLD = 0xFFFFD866, WHITE = 0xFFFFFFFF, GRAY = 0xFFAAAAAA, BLUE = 0xFF7FD4FF, ORANGE = 0xFFFFA040, RED = 0xFFFF7777;
 
-	/** Eine Zeile der Liste: Überschrift, Warnung oder Einstellung. */
+	/** Eine Zeile der Liste: Überschrift, Hinweis (höchstens zwei Textzeilen) oder Einstellung. */
 	private record Row(@Nullable Component text, int color, boolean line, @Nullable Setting setting) {
 	}
 
@@ -77,7 +77,7 @@ public class SettingsScreen extends CompatScreen {
 	// ---- Maße ----
 
 	private int contentW() {
-		return Math.min(width - 16, 440);
+		return Math.min(width - 16, 480);
 	}
 
 	private int left() {
@@ -231,8 +231,8 @@ public class SettingsScreen extends CompatScreen {
 		}
 		boolean twoRows = needed > w;
 		if (twoRows) {
-			placeRow(tabs.subList(0, 3), x, tabsTop, w);
-			placeRow(tabs.subList(3, tabs.size()), x, tabsTop + 20, w);
+			placeRow(tabs.subList(0, 4), x, tabsTop, w);
+			placeRow(tabs.subList(4, tabs.size()), x, tabsTop + 20, w);
 		} else {
 			placeRow(tabs, x, tabsTop, w);
 		}
@@ -302,9 +302,14 @@ public class SettingsScreen extends CompatScreen {
 				boolean experimental = s.experimental();
 				out.add(new Row(header, experimental ? ORANGE : BLUE, true, null));
 				if (experimental) out.add(new Row(SuperSettings.t("warning.short"), RED, false, null));
+				if (s.category == Category.GENERATION) out.add(new Row(SuperSettings.t("warning.new_chunks"), ORANGE, false, null));
 				group = g;
 			}
 			out.add(new Row(null, 0, false, s));
+			// Was über die Vanilla-Grenze geht, kann Minecraft ohne die Mod in Shulker-Kisten und Endertruhen nicht laden
+			if ((s.id.equals("stack_size") || s.id.equals("stack_size_16")) && value(s) > s.def) {
+				out.add(new Row(SuperSettings.t("warning.stacks", s.def), ORANGE, false, null));
+			}
 		}
 		return out;
 	}
@@ -484,8 +489,13 @@ public class SettingsScreen extends CompatScreen {
 			Row row = rows.get(scroll + i);
 			int y = listTop + i * ROW_H;
 			if (row.text() != null) {
-				g.text(font, fit(row.text(), listRight - x - 4), x + 2, y + (row.line() ? 10 : 6), row.color(), true);
-				if (row.line()) g.fill(x, y + 20, listRight, y + 21, row.color() & 0x60FFFFFF);
+				if (row.line()) {
+					g.text(font, fit(row.text(), listRight - x - 4), x + 2, y + 10, row.color(), true);
+					g.fill(x, y + 20, listRight, y + 21, row.color() & 0x60FFFFFF);
+				} else {
+					List<FormattedCharSequence> lines = font.split(row.text(), listRight - x - 4);
+					for (int l = 0; l < Math.min(2, lines.size()); l++) g.text(font, lines.get(l), x + 2, y + (lines.size() == 1 ? 6 : 2 + l * 10), row.color(), true);
+				}
 				continue;
 			}
 			Setting s = row.setting();

@@ -1,5 +1,7 @@
 package de.supersettings.net;
 
+import java.util.Map;
+
 import de.supersettings.PresetFiles;
 import de.supersettings.SettingsManager;
 import de.supersettings.SuperSettings;
@@ -15,11 +17,14 @@ public final class ServerNet {
 	}
 
 	public static void init() {
+		JoinCheck.init();
 		PayloadTypeRegistry.clientboundPlay().register(Payloads.Hello.TYPE, Payloads.Hello.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(Payloads.Hello.TYPE, Payloads.Hello.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Payloads.Sync.TYPE, Payloads.Sync.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(Payloads.Change.TYPE, Payloads.Change.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(Payloads.Action.TYPE, Payloads.Action.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(Payloads.PresetData.TYPE, Payloads.PresetData.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(Payloads.PresetData.TYPE, Payloads.PresetData.CODEC);
 
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			if (ServerPlayNetworking.canSend(handler, Payloads.Hello.TYPE)) sender.sendPacket(Payloads.Hello.mine());
@@ -36,6 +41,9 @@ public final class ServerNet {
 			if (checkEdit(ctx.player())) SettingsManager.set(payload.values());
 		});
 		ServerPlayNetworking.registerGlobalReceiver(Payloads.Action.TYPE, (payload, ctx) -> action(ctx.player(), payload));
+		ServerPlayNetworking.registerGlobalReceiver(Payloads.PresetData.TYPE, (payload, ctx) -> {
+			if (checkEdit(ctx.player())) savePreset(ctx.player(), payload.name(), payload.values());
+		});
 	}
 
 	private static void action(ServerPlayer p, Payloads.Action a) {
@@ -43,25 +51,34 @@ public final class ServerNet {
 			sync(p, false);
 			return;
 		}
+		if (a.kind() == Payloads.EXPORT_PRESET) { // nur lesen, das dürfen alle
+			Map<String, Integer> values = PresetFiles.load(a.name());
+			if (values == null) p.sendSystemMessage(SuperSettings.t("msg.unknown_preset", a.name()));
+			else ServerPlayNetworking.send(p, new Payloads.PresetData(a.name(), values));
+			return;
+		}
 		if (!checkEdit(p)) return;
 		switch (a.kind()) {
 			case Payloads.APPLY_PRESET -> {
 				if (!SettingsManager.applyPreset(a.name())) p.sendSystemMessage(SuperSettings.t("msg.unknown_preset", a.name()));
 			}
-			case Payloads.SAVE_PRESET -> {
-				if (!PresetFiles.validName(a.name())) {
-					p.sendSystemMessage(SuperSettings.t("msg.bad_preset_name"));
-				} else if (!PresetFiles.save(a.name(), SettingsManager.values().changed())) {
-					p.sendSystemMessage(SuperSettings.t("msg.save_failed"));
-				}
-				syncAll(p.level().getServer());
-			}
+			case Payloads.SAVE_PRESET -> savePreset(p, a.name(), SettingsManager.values().changed());
 			case Payloads.DELETE_PRESET -> {
 				PresetFiles.delete(a.name());
 				syncAll(p.level().getServer());
 			}
 			default -> { }
 		}
+	}
+
+	/** Unbekannte, experimentelle und zu große Werte lässt {@link PresetFiles#toJson} weg oder begrenzt sie. */
+	private static void savePreset(ServerPlayer p, String name, Map<String, Integer> values) {
+		if (!PresetFiles.validName(name)) {
+			p.sendSystemMessage(SuperSettings.t("msg.bad_preset_name"));
+		} else if (!PresetFiles.save(name, values)) {
+			p.sendSystemMessage(SuperSettings.t("msg.save_failed"));
+		}
+		syncAll(p.level().getServer());
 	}
 
 	private static boolean checkEdit(ServerPlayer p) {

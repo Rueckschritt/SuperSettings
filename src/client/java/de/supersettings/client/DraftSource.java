@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
@@ -203,5 +204,22 @@ public final class DraftSource implements SettingsSource {
 	public void deletePreset(String name) {
 		PresetFiles.delete(name);
 		version++;
+	}
+
+	@Override
+	public void exportPreset(String name, Consumer<Map<String, Integer>> then) {
+		Map<String, Integer> v = PresetFiles.load(name);
+		if (v != null) then.accept(v);
+	}
+
+	@Override
+	public void importPreset(String name, Map<String, Integer> values) {
+		PresetFiles.save(name, values);
+		version++;
+	}
+
+	@Override
+	public boolean localPresets() {
+		return true;
 	}
 }

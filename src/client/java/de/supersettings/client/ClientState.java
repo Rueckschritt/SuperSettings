@@ -1,5 +1,7 @@
 package de.supersettings.client;
 
+import java.util.function.Consumer;
+
 import org.jspecify.annotations.Nullable;
 
 import de.supersettings.Live;
@@ -17,6 +19,14 @@ public final class ClientState {
 	public static Payloads.@Nullable Hello server;
 	/** Zählt jede Aktualisierung; das Menü erkennt daran neue Daten. */
 	public static int version;
+	/** Wartet auf ein Preset, das gerade exportiert wird. */
+	static @Nullable Consumer<Payloads.PresetData> export;
+
+	static void exported(Payloads.PresetData preset) {
+		Consumer<Payloads.PresetData> waiting = export;
+		export = null;
+		if (waiting != null) waiting.accept(preset);
+	}
 
 	public static void update(Payloads.Sync sync) {
 		data = sync;
@@ -33,6 +43,7 @@ public final class ClientState {
 		data = null;
 		if (remote()) Live.setRemote(null);
 		server = null;
+		export = null;
 		version++;
 	}
 }

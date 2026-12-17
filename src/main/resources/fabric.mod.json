@@ -3,7 +3,7 @@
 	"id": "supersettings",
 	"version": "${version}",
 	"name": "SuperSettings",
-	"description": "Fine-tune your world from an in-game menu: mob spawning, monsters, players, time and weather, with difficulty presets. Settings are saved per world. Menu with J or /supersettings.",
+	"description": "Fine-tune your world from an in-game menu: mobs, players, time, loot, combat, stacks, chests, ores and structures, with difficulty presets. Saved per world. Menu with J or /supersettings.\n\nMultiplayer: the server AND all players need SuperSettings.\nMehrspieler: Server UND alle Spieler brauchen SuperSettings.",
 	"authors": ["Rueckschritt"],
 	"contact": {
 		"homepage": "https://github.com/${github_repo}",

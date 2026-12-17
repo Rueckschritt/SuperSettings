@@ -8,6 +8,7 @@
 		"ChestBlockEntityMixin",
 		"ChestMenuMixin",
 		"CompoundContainerMixin",
+		"ConfigurationListenerAccessor",
 		"ContainerClickPacketMixin",
 		"ContainerMixin",
 		"ContainersMixin",
@@ -24,11 +25,15 @@
 		"MobCountsMixin",
 		"MonsterMixin",
 		"NaturalSpawnerMixin",
+		"OrePlacementMixin",
+		"OreVeinMixin",
 		"PlayerEnderChestMixin",
 		"PlayerMixin",
 		"ServerPlayerMixin",
 		"ShulkerBoxBlockEntityMixin",
 		"SpawnStateMixin",
+		"StructureCheckMixin",
+		"StructureGenerationMixin",
 		"SwellGoalMixin"
 	],
 	"injectors": {

@@ -1,5 +1,8 @@
 package de.supersettings.gametest;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -69,7 +72,10 @@ public class MenuClientTest implements FabricClientGameTest {
 		boolean resizable = !FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getMetadata().getVersion()
 				.getFriendlyString().startsWith("26.4");
 		if (resizable) ctx.getInput().resizeWindow(1280, 720);
-		ctx.runOnClient(mc -> PresetFiles.delete("My Preset"));
+		ctx.runOnClient(mc -> {
+			PresetFiles.delete("My Preset");
+			PresetFiles.delete("Dropped one");
+		});
 
 		TestWorldSave save;
 		try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
@@ -185,7 +191,7 @@ public class MenuClientTest implements FabricClientGameTest {
 		double[] bar = ctx.computeOnClient(mc -> {
 			double g = mc.getWindow().getGuiScale();
 			Screen s = mc.gui.screen();
-			int right = (s.width + Math.min(s.width - 16, 440)) / 2;
+			int right = (s.width + Math.min(s.width - 16, 480)) / 2;
 			return new double[]{(right - 3) * g, (s.height - 45) * g, 100 * g};
 		});
 		drag(ctx, bar[0], bar[1], bar[2]);
@@ -211,6 +217,8 @@ public class MenuClientTest implements FabricClientGameTest {
 		ctx.waitFor(mc -> ClientState.data.presets().contains("My Preset"), 40);
 		ctx.waitTicks(3);
 		shot(ctx, "menu-08-own-presets");
+		checkLayout(ctx);
+		share(ctx);
 		click(ctx, t -> t.equals("Back"));
 		ctx.waitTicks(3);
 
@@ -234,6 +242,52 @@ public class MenuClientTest implements FabricClientGameTest {
 		ctx.waitFor(mc -> ClientState.data.changed().isEmpty(), 40);
 	}
 
+	/** Export in die Zwischenablage, Import von dort und per Datei, Rückfrage bei gleichem Namen. */
+	private static void share(ClientGameTestContext ctx) {
+		click(ctx, t -> t.equals("Export"));
+		ctx.waitFor(mc -> mc.keyboardHandler.getClipboard().contains("\"xp_multiplier\": 500"), 40);
+		ctx.waitTicks(2);
+		shot(ctx, "share-01-exported");
+		click(ctx, t -> t.equals("Delete"));
+		ctx.waitFor(mc -> mc.gui.screen() instanceof ConfirmScreen, 40);
+		ctx.waitTicks(25);
+		click(ctx, t -> t.equals("Yes"));
+		ctx.waitFor(mc -> !ClientState.data.presets().contains("My Preset"), 40);
+		ctx.waitTicks(3);
+		click(ctx, t -> t.equals("Import"));
+		ctx.waitFor(mc -> ClientState.data.presets().contains("My Preset"), 40);
+		ctx.waitTicks(3);
+		shot(ctx, "share-02-imported");
+		// Gibt es den Namen schon, wird gefragt
+		click(ctx, t -> t.equals("Import"));
+		ctx.waitFor(mc -> mc.gui.screen() instanceof ConfirmScreen, 40);
+		ctx.waitTicks(25);
+		click(ctx, t -> t.equals("No"));
+		ctx.waitFor(mc -> mc.gui.screen() instanceof PresetScreen, 40);
+		ctx.runOnClient(mc -> mc.keyboardHandler.setClipboard("hallo"));
+		click(ctx, t -> t.equals("Import"));
+		ctx.waitTicks(2);
+		shot(ctx, "share-03-failed");
+		check(ctx.computeOnClient(mc -> ClientState.data.presets()).equals(List.of("My Preset")), "Unsinn wurde importiert");
+		// Zwei Dateien auf das Fenster ziehen, eine davon ist kein Preset
+		ctx.runOnClient(mc -> {
+			try {
+				Path dir = Files.createTempDirectory("supersettings-test");
+				Path good = Files.writeString(dir.resolve("Dropped one.json"), "{\"format\":1,\"settings\":{\"max_hearts\":20}}");
+				Path bad = Files.writeString(dir.resolve("other.json"), "[]");
+				mc.gui.screen().onFilesDrop(List.of(bad, good));
+				Files.delete(good);
+				Files.delete(bad);
+				Files.delete(dir);
+			} catch (IOException e) {
+				throw new AssertionError(e);
+			}
+		});
+		ctx.waitFor(mc -> ClientState.data.presets().contains("Dropped one"), 40);
+		check(ctx.computeOnClient(mc -> PresetFiles.load("Dropped one")).equals(Map.of("max_hearts", 20)), "Datei falsch importiert");
+		ctx.runOnClient(mc -> PresetFiles.delete("Dropped one"));
+	}
+
 	/** Reiter Inventar: Warnung und Rückfrage vor allem Experimentellen. */
 	private static void experimental(ClientGameTestContext ctx, TestServerContext server) {
 		openMenu(ctx);
@@ -247,6 +301,13 @@ public class MenuClientTest implements FabricClientGameTest {
 		ctx.waitTicks(3);
 		shot(ctx, "exp-03-inventory");
 		checkLayout(ctx);
+		// Über 64 kommt schon beim normalen Regler ein Hinweis
+		dragSlider(ctx, t -> t.equals("64"), 1.0);
+		server.waitFor(s -> value("stack_size") == 99, 40);
+		ctx.waitTicks(5);
+		shot(ctx, "exp-03b-stack-hint");
+		server.runCommand("supersettings reset");
+		ctx.waitTicks(5);
 
 		ctx.getInput().setCursorPos(center(ctx)[0], center(ctx)[1]);
 		for (int i = 0; i < 10; i++) ctx.getInput().scroll(-1);
@@ -276,6 +337,10 @@ public class MenuClientTest implements FabricClientGameTest {
 		server.waitFor(s -> value("big_stack_size") == 999, 40);
 		ctx.waitTicks(5);
 		shot(ctx, "exp-05-on");
+		click(ctx, t -> t.startsWith("Generation"));
+		ctx.waitTicks(3);
+		shot(ctx, "gen-01");
+		checkLayout(ctx);
 		// Ein Modus lässt Experimentelles stehen, "Alles zurücksetzen" nicht
 		click(ctx, t -> t.equals("Hard"));
 		server.waitFor(s -> SettingsManager.values().changed().size() > 5, 40);
@@ -481,7 +546,7 @@ public class MenuClientTest implements FabricClientGameTest {
 		if (has(ctx, "Monster") && !ctx.computeOnClient(mc -> widgets(mc.gui.screen()).stream().anyMatch(w -> !w.active && w.getMessage().getString().equals("Monster")))) {
 			click(ctx, t -> t.equals("Monster"));
 		}
-		for (String tab : new String[]{"Monster", "Spieler", "Welt", "Loot", "Kampf", "Inventar"}) {
+		for (String tab : new String[]{"Monster", "Spieler", "Welt", "Loot", "Kampf", "Inventar", "Generierung"}) {
 			if (!tab.equals("Monster")) click(ctx, t -> t.startsWith(tab)); // der erste Reiter ist schon offen
 			ctx.waitTicks(5);
 			shot(ctx, "menu-12-de-" + tab.toLowerCase(Locale.ROOT));

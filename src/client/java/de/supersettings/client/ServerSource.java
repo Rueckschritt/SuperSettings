@@ -2,11 +2,13 @@ package de.supersettings.client;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import de.supersettings.Setting;
 import de.supersettings.SuperSettings;
 import de.supersettings.net.Payloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
@@ -65,6 +67,24 @@ public final class ServerSource implements SettingsSource {
 	@Override
 	public void deletePreset(String name) {
 		send(new Payloads.Action(Payloads.DELETE_PRESET, name));
+	}
+
+	@Override
+	public void exportPreset(String name, Consumer<Map<String, Integer>> then) {
+		ClientState.export = data -> {
+			if (data.name().equals(name)) then.accept(data.values());
+		};
+		send(new Payloads.Action(Payloads.EXPORT_PRESET, name));
+	}
+
+	@Override
+	public void importPreset(String name, Map<String, Integer> values) {
+		send(new Payloads.PresetData(name, values));
+	}
+
+	@Override
+	public boolean localPresets() {
+		return Minecraft.getInstance().getSingleplayerServer() != null;
 	}
 
 	private static void send(CustomPacketPayload payload) {
