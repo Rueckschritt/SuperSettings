@@ -204,7 +204,7 @@ public class PresetTest {
 			for (String lang : new String[]{"de_de", "en_us", ""}) {
 				Component c = JoinCheck.message(other, lang);
 				String text = c.getString();
-				check(text.contains("SuperSettings " + SuperSettings.version()) && text.contains("Modrinth") && text.contains("CurseForge"), "Beitritts-Meldung: " + text);
+				check(text.contains("SuperSettings " + SuperSettings.version()) && text.contains("Download: GitHub, CurseForge o") && text.contains(" Modrinth"), "Beitritts-Meldung: " + text);
 				check(text.contains("Dieser Server") == lang.equals("de_de"), "Falsche Sprache für " + lang + ": " + text);
 				check(literal(c), "Meldung braucht Sprachdateien");
 			}

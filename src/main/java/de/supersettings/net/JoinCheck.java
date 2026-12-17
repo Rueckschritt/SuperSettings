@@ -52,8 +52,8 @@ public final class JoinCheck {
 				? german ? "Du hast eine andere Version, die nicht dazu passt." : "You have a different version that does not match."
 				: german ? "Bei dir ist sie nicht installiert." : "You do not have it installed.";
 		String help = german
-				? "Download: Modrinth oder CurseForge, Version für Minecraft " + minecraft + ".\nLeg sie zusammen mit der Fabric API in deinen Ordner „mods“."
-				: "Download: Modrinth or CurseForge, version for Minecraft " + minecraft + ".\nPut it into your \"mods\" folder together with Fabric API.";
+				? "Download: GitHub, CurseForge oder Modrinth, Version für Minecraft " + minecraft + ".\nLeg sie zusammen mit der Fabric API in deinen Ordner „mods“."
+				: "Download: GitHub, CurseForge or Modrinth, version for Minecraft " + minecraft + ".\nPut it into your \"mods\" folder together with Fabric API.";
 		return title.append(Component.literal("\n\n" + problem + "\n" + help).withStyle(ChatFormatting.WHITE));
 	}
 }
