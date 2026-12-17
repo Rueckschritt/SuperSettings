@@ -40,7 +40,7 @@ Only the host or operators can change settings. Everybody else can look at them.
 
 ## Installation
 
-Install [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api), then put the jar for your Minecraft version into the `mods` folder. In multiplayer, **the server AND all players need SuperSettings** in the same version. Players without it cannot join, because their game does not know the bigger chests. They see a message with the required version.
+Install [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api), then put the [jar for your Minecraft version](https://github.com/Rueckschritt/SuperSettings/releases) into the `mods` folder. In multiplayer, **the server AND all players need SuperSettings** in the same version. Players without it cannot join, because their game does not know the bigger chests. They see a message with the required version.
 
 ## Good to know
 
@@ -54,6 +54,12 @@ Install [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modr
 - Presets never contain or change experimental settings. Barrels, chest boats and chest minecarts keep their size.
 - **Before removing the mod**, make a backup, empty all extra chest rows and split stacks above 64. Vanilla Minecraft deletes extra rows and stacks above 99, and cannot handle stacks above 64 in shulker boxes and ender chests. Then run `/supersettings reset` once. Otherwise changed game rules, hearts, monster health and the length of the day stay in the world.
 
+## Changelog
+
+**1.0.0**
+
+- First release, for Minecraft 26.2, 26.3 and 26.4.
+
 ## Building
 
 ```
@@ -62,7 +68,9 @@ Install [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modr
 ./gradlew runClientGameTest -Pmc=26.3 # real client with screenshots (-Pmodmenu: with Mod Menu)
 ```
 
-Requires JDK 25. `tools/make_icon.py` draws the icon. License: [MIT](LICENSE).
+Requires JDK 25. License: [MIT](LICENSE).
+
+Made with the help of AI (**Claude Code**).
 
 ---
 
@@ -97,7 +105,7 @@ Taste **J** (änderbar), Knopf im Pausenmenü oder `/supersettings`. Mit [Mod Me
 
 ### Installation
 
-[Fabric Loader](https://fabricmc.net/use/) und [Fabric API](https://modrinth.com/mod/fabric-api) installieren, dann die Jar für deine Minecraft-Version in den Ordner `mods` legen. Im Mehrspieler brauchen **Server UND alle Spieler SuperSettings** in derselben Version. Ohne die Mod kann man nicht beitreten, weil das Spiel die größeren Kisten sonst nicht kennt. Man sieht dann eine Meldung mit der nötigen Version.
+[Fabric Loader](https://fabricmc.net/use/) und [Fabric API](https://modrinth.com/mod/fabric-api) installieren, dann die [Jar für deine Minecraft-Version](https://github.com/Rueckschritt/SuperSettings/releases) in den Ordner `mods` legen. Im Mehrspieler brauchen **Server UND alle Spieler SuperSettings** in derselben Version. Ohne die Mod kann man nicht beitreten, weil das Spiel die größeren Kisten sonst nicht kennt. Man sieht dann eine Meldung mit der nötigen Version.
 
 ### Gut zu wissen
 
@@ -110,3 +118,11 @@ Taste **J** (änderbar), Knopf im Pausenmenü oder `/supersettings`. Mit [Mod Me
 - Kisten oder Stapel verkleinern löscht nie etwas: Belegte Reihen bleiben sichtbar, bis du sie ausräumst, und zu große Stapel bleiben, bis du sie aufteilst.
 - Presets enthalten und ändern nie etwas Experimentelles. Fässer, Kistenboote und Güterloren behalten ihre Größe.
 - **Bevor du die Mod entfernst**, mach ein Backup, räum alle zusätzlichen Kistenreihen aus und teil Stapel über 64 auf. Minecraft ohne Mod löscht zusätzliche Reihen und Stapel über 99 und kommt mit Stapeln über 64 in Shulker-Kisten und Endertruhen nicht klar. Danach einmal `/supersettings reset` eingeben. Sonst bleiben geänderte Spielregeln, Herzen, Monster-Leben und die Tageslänge in der Welt.
+
+### Änderungen
+
+**1.0.0**
+
+- Erste Veröffentlichung, für Minecraft 26.2, 26.3 und 26.4.
+
+Diese Mod wurde mit Hilfe von KI (**Claude Code**) programmiert. Lizenz: [MIT](LICENSE).
